@@ -1,9 +1,12 @@
 # Monthly refresh -- Syrian Night Lighting Indicator (NASA Black Marble)
 #
-# STATUS: DOCUMENTED, NOT ACTIVE. This file lives in docs/workflows/ on
-# purpose. It does nothing until Fahad approves activation and the file
-# is copied to .github/workflows/monthly-refresh.yml. See
-# docs/runbook.md for the activation checklist and recovery procedures,
+# STATUS: ACTIVE COPY SOURCE. The live workflow is
+# .github/workflows/monthly-refresh.yml and must be an exact copy of
+# this file (the GitHub App cannot write workflow files, so activation
+# copies happen through the web editor). This workflow drives the
+# real pipeline (src/cmr_discovery.py + src/pipeline.py +
+# src/manifest.py); there is no `nightlights` package in this repo.
+# See docs/runbook.md for recovery procedures,
 # docs/pipeline.md for the pipeline contract, and docs/security.md for
 # the secret-handling rules this file follows:
 #
@@ -12,14 +15,13 @@
 #     at a time (runbook section 2). Adding a cron trigger later is a
 #     separate, explicit decision after a successful manual run.
 #   * four jobs, least privilege: discover (no secret, contents: read),
-#     ingest (EARTHDATA_TOKEN via the earthdata-ingest environment, in
-#     the pipeline step's env only, contents: read), publish (no
-#     Earthdata token, contents: write), alert (issues: write).
+#     ingest (repository secret EARTHDATA_TOKEN, in the pipeline step's
+#     env only, contents: read), publish (no Earthdata token,
+#     contents: write), alert (issues: write).
 #   * the token is read from the step environment by src/pipeline.py;
 #     it is never interpolated into run:, never a CLI argument, never
-#     echoed, and never part of a URL. A repository-level secret of the
-#     same name also resolves here; an environment secret, when set,
-#     takes precedence and can be restricted to the main branch.
+#     echoed, and never part of a URL. It is the repository-level
+#     secret EARTHDATA_TOKEN added by Fahad.
 #   * governorate boundaries are fetched inside the ingest job from
 #     HDX (UN OCHA COD-AB, public, no auth) by src/pipeline.py and
 #     fingerprinted into the provenance record; geometry itself is
@@ -145,10 +147,8 @@ jobs:
     needs: discover
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    # Environment secret EARTHDATA_TOKEN, restricted to the main branch
-    # when the environment is configured (runbook section 2). No secret
+    # Repository secret EARTHDATA_TOKEN (added by Fahad). No secret
     # value exists in this repository.
-    environment: earthdata-ingest
     permissions:
       contents: read
     steps:
