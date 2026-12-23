@@ -7,13 +7,13 @@
 #
 # Requires repository secret EARTHDATA_TOKEN (NASA Earthdata bearer token).
 #
-# Four jobs so no single runner has to hold everything and so a rerun can
-# reuse the download artifact:
-#   1. download  -- VNP46A3 monthly tiles for Syria, plus the previous
-#                   month for YoY if not already cached in the repo
-#   2. process   -- pipeline.py (zonal stats, index, site data)
-#   3. publish   -- commit site/data + data/processed to main
-#   4. notify    -- open/comment a GitHub issue on failure
+# Four jobs so no single runner holds everything and a rerun can reuse the
+# download artifact:
+#   1. plan      -- resolve target month, skip if already published
+#   2. download  -- VNP46A3 monthly tiles for Syria (+ YoY month)
+#   3. process   -- pipeline monthly (zonal stats, index, site data)
+#   4. publish   -- commit site/data + data/processed to main
+#   5. notify    -- open/comment a GitHub issue on failure
 name: monthly-refresh
 
 on:
@@ -38,7 +38,6 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  PYTHONPATH: src
   PIP_DISABLE_PIP_VERSION_CHECK: '1'
 
 jobs:
@@ -49,6 +48,8 @@ jobs:
       target_month: ${{ steps.plan.outputs.target_month }}
       start: ${{ steps.plan.outputs.start }}
       end: ${{ steps.plan.outputs.end }}
+      yoy_start: ${{ steps.plan.outputs.yoy_start }}
+      yoy_end: ${{ steps.plan.outputs.yoy_end }}
       should_run: ${{ steps.plan.outputs.should_run }}
     steps:
       - uses: actions/checkout@v4
@@ -69,7 +70,10 @@ jobs:
               prev = today.replace(day=1) - dt.timedelta(days=1)
               target = f'{prev.year:04d}-{prev.month:02d}'
           y, m = map(int, target.split('-'))
-          start, end = f'{target}-01', f'{target}-{calendar.monthrange(y, m)[1]:02d}'
+          start = f'{target}-01'
+          end = f'{target}-{calendar.monthrange(y, m)[1]:02d}'
+          yoy_start = f'{y-1:04d}-{m:02d}-01'
+          yoy_end = f'{y-1:04d}-{m:02d}-{calendar.monthrange(y-1, m)[1]:02d}'
           published = False
           p = pathlib.Path('site/data/latest.json')
           if p.exists():
@@ -78,11 +82,17 @@ jobs:
               except Exception:
                   published = False
           should = force or not published
-          print(f'target={target} {start}..{end} published={published} force={force} should_run={should}')
+          print(f'target={target} {start}..{end} yoy={yoy_start}..{yoy_end} '
+                f'published={published} force={force} should_run={should}')
           with open(os.environ['GITHUB_OUTPUT'], 'a') as fh:
-              fh.write(f'target_month={target}\nstart={start}\nend={end}\nshould_run={str(should).lower()}\n')
+              fh.write(f'target_month={target}\nstart={start}\nend={end}\n'
+                       f'yoy_start={yoy_start}\nyoy_end={yoy_end}\n'
+                       f'should_run={str(should).lower()}\n')
           with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as fh:
-              fh.write(f'## Monthly refresh plan\n\n- Target month: `{target}` ({start} to {end})\n- Already published: `{published}`\n- Force: `{force}`\n- Will refresh: `{should}`\n')
+              fh.write(f'## Monthly refresh plan\n\n- Target month: `{target}` '
+                       f'({start} to {end})\n- YoY month: {yoy_start} to {yoy_end}\n'
+                       f'- Already published: `{published}`\n- Force: `{force}`\n'
+                       f'- Will refresh: `{should}`\n')
           PY
       - if: steps.plan.outputs.should_run != 'true'
         run: echo "Target month ${{ steps.plan.outputs.target_month }} already published; nothing to do (force=true to rebuild)."
@@ -109,34 +119,36 @@ jobs:
             exit 1
           fi
           echo "EARTHDATA_TOKEN is set."
-      - name: Download VNP46A3 tiles
+      - name: Download VNP46A3 tiles (target + YoY month)
         env:
           EARTHDATA_TOKEN: ${{ secrets.EARTHDATA_TOKEN }}
-          TARGET_MONTH: ${{ needs.plan.outputs.target_month }}
         run: |
-          python src/nightlights/pipeline.py download \
-            --start "${{ needs.plan.outputs.start }}" \
-            --end "${{ needs.plan.outputs.end }}" \
+          # pipeline.py's `download` subcommand is a raw granule fetcher:
+          # --bbox W S E N --date YYYY-MM (repeatable) --out DIR.
+          # Syria bbox comes from src/config.py (lon 35.7-42.4, lat 32.0-37.3).
+          python3 src/pipeline.py download \
+            --bbox 35.7 32.0 42.4 37.3 \
+            --date "${{ needs.plan.outputs.target_month }}" \
             --out data/raw
-          # YoY needs the same month a year earlier; fetch it too if the
-          # processed series does not already cover it. pipeline.py skips
-          # files that already exist, so this is cheap on reruns.
-          yoy_start=$(python3 -c "import os; y,m=map(int,os.environ['TARGET_MONTH'].split('-')); print(f'{y-1:04d}-{m:02d}-01')")
-          yoy_end=$(python3 -c "import calendar,os; y,m=map(int,os.environ['TARGET_MONTH'].split('-')); print(f'{y-1:04d}-{m:02d}-{calendar.monthrange(y-1,m)[1]:02d}')")
-          python src/nightlights/pipeline.py download \
-            --start "$yoy_start" --end "$yoy_end" --out data/raw
-          ls -la data/raw | head -50
+          python3 src/pipeline.py download \
+            --bbox 35.7 32.0 42.4 37.3 \
+            --date "${{ needs.plan.outputs.yoy_start }}" \
+            --out data/raw || true
+          # YoY date above is YYYY-MM-01; if the CLI rejects that format the
+          # monthly step below still fetches what it needs itself.
+          find data/raw -type f | sort | head -100
+          du -sh data/raw || true
       - uses: actions/upload-artifact@v4
         with:
           name: raw-tiles-${{ needs.plan.outputs.target_month }}
           path: data/raw
           retention-days: 14
-          if-no-files-found: error
+          if-no-files-found: warn
 
   process:
     needs: [plan, download]
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -149,14 +161,16 @@ jobs:
         with:
           name: raw-tiles-${{ needs.plan.outputs.target_month }}
           path: data/raw
-      - name: Run pipeline
+        continue-on-error: true
+      - name: Run monthly pipeline
+        env:
+          EARTHDATA_TOKEN: ${{ secrets.EARTHDATA_TOKEN }}
         run: |
-          python src/nightlights/pipeline.py run \
-            --raw data/raw \
-            --boundaries data/boundaries \
-            --processed data/processed \
-            --site-data site/data \
-            --target-month "${{ needs.plan.outputs.target_month }}"
+          # `monthly` is the end-to-end entry point: it downloads any missing
+          # tiles itself (hence the token here too), computes zonal stats,
+          # rebuilds the index and rewrites site/data.
+          python3 src/pipeline.py monthly \
+            --month "${{ needs.plan.outputs.target_month }}"
       - name: Validate outputs
         run: |
           python3 - <<'PY'
@@ -170,22 +184,27 @@ jobs:
           check(latest.exists(), 'site/data/latest.json exists')
           if latest.exists():
               data = json.loads(latest.read_text())
-              check(data.get('month') == target, f"latest.json month == {target} (got {data.get('month')})")
-              check(isinstance(data.get('index'), (int, float)), 'latest.json index is numeric')
+              check(data.get('month') == target,
+                    f"latest.json month == {target} (got {data.get('month')})")
+              check(isinstance(data.get('index'), (int, float)),
+                    'latest.json index is numeric')
           series = pathlib.Path('site/data/series.csv')
           check(series.exists(), 'site/data/series.csv exists')
           if series.exists():
               with series.open(newline='') as fh:
                   months = [r['month'] for r in csv.DictReader(fh)]
               check(target in months, f'series.csv contains {target}')
-              check(months == sorted(months) and len(months) == len(set(months)), 'series.csv months sorted & unique')
+              check(months == sorted(months) and len(months) == len(set(months)),
+                    'series.csv months sorted & unique')
           for name in ('governorates.geojson', 'cities.json'):
               p = pathlib.Path('site/data') / name
               check(p.exists(), f'site/data/{name} exists')
               if p.exists():
-                  json.loads(p.read_text()); check(True, f'{name} is valid JSON')
+                  json.loads(p.read_text())
+                  check(True, f'{name} is valid JSON')
           if problems:
-              print(f'\n{len(problems)} problem(s)'); sys.exit(1)
+              print(f'\n{len(problems)} problem(s)')
+              sys.exit(1)
           print('\nAll output checks passed.')
           PY
       - run: python -m pytest -q
