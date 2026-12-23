@@ -27,6 +27,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 import black_marble as bm  # noqa: E402
 import manifest as manifest_mod  # noqa: E402
 import pipeline as pl  # noqa: E402
+import validate_outputs as vo  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[1]
 GOVERNORATES = REPO / "data" / "reference" / "governorates.json"
@@ -1283,6 +1284,47 @@ class AuditFixesTest(unittest.TestCase):
                     aggregates_doc=doc, governorates=[],
                     generated_at="2026-12-23T00:00:00Z",
                 )
+
+
+class WorkflowPipelineContractTest(unittest.TestCase):
+    """Workflow Validate outputs must check only pipeline-generated outputs."""
+
+    def test_workflow_uses_shared_validator_no_phantom_fields(self):
+        text = (REPO / "docs" / "workflows" / "monthly-refresh.yml").read_text()
+        self.assertIn("python3 src/validate_outputs.py site/data", text)
+        for phantom in ("national.index", "valid_pixel_fraction",
+                        "aggregates.jsonl"):
+            # Phantom names may appear only in validator docstring, never workflow.
+            self.assertNotIn(phantom, text)
+        self.assertEqual(set(vo.SITE_FILES),
+                         {"latest.json", "series.csv",
+                          "governorates.geojson", "cities.json"})
+
+    def test_validator_accepts_pipeline_generated_site_data(self):
+        refs, _ = pl.load_governorate_refs(GOVERNORATES)
+        govs = [pl.MatchedGovernorate(
+            ref=r, rings=[[(35.0+i,33.0),(36.0+i,33.0),(36.0+i,34.0),(35.0+i,34.0)]],
+            matched_by="test", source_pcode=None,
+            source_name_en=None, source_name_ar=None)
+            for i, r in enumerate(refs)]
+        rows = [{"level":"national","iso3166_2":"SY","status":"ok","sol":10.0,
+                 "mean_radiance":1.0,"coverage_share":1.0,
+                 "share_of_national_sol":1.0}] + [
+            {"level":"governorate","iso3166_2":r.iso3166_2,
+             "pcode_legacy":r.pcode_legacy,"name_ar":r.name_ar,
+             "name_en":r.name_en,"status":"ok","sol":1.0,
+             "mean_radiance":0.5,"coverage_share":0.99,
+             "share_of_national_sol":0.1} for r in refs]
+        doc = {"period":"2026-10","product":"VJ146A3",
+               "layer":"NearNadir_Composite_Snow_Free","rows":rows,
+               "flare_masked":False}
+        with tempfile.TemporaryDirectory() as td:
+            site = Path(td)/"site"/"data"
+            pl.write_site_data(site, out_dir=Path(td)/"processed",
+                               aggregates_doc=doc, governorates=govs,
+                               generated_at="2026-12-23T00:00:00Z")
+            self.assertEqual(vo.validate(site), [])
+            self.assertEqual(vo.main([str(site)]), 0)
 
 
 if __name__ == "__main__":
