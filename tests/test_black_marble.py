@@ -62,6 +62,9 @@ class FilenameAndTilesTest(unittest.TestCase):
         self.assertEqual(len(bm.EXPECTED_LAYERS), 28)
         self.assertEqual(len(set(bm.EXPECTED_LAYERS)), 28)
         self.assertIn(bm.DEFAULT_LAYER, bm.EXPECTED_LAYERS)
+        # Main layer unified everywhere (methodology 2.3 gate).
+        self.assertEqual(bm.DEFAULT_LAYER,
+                         "AllAngle_Composite_Snow_Free")
         self.assertEqual(
             bm.companion_layers("AllAngle_Composite_Snow_Free"),
             {
@@ -288,12 +291,12 @@ class Hdf5ReaderTest(unittest.TestCase):
 
     def _datasets(self):
         return {
-            self.PREFIX + "NearNadir_Composite_Snow_Free": _FakeDataset(
+            self.PREFIX + "AllAngle_Composite_Snow_Free": _FakeDataset(
                 [[100, 65535], [50, 10]],
                 {"scale_factor": 0.1, "offset": 0.0, "_FillValue": 65535,
                  "units": b"nWatts/(cm^2 sr)"},
             ),
-            self.PREFIX + "NearNadir_Composite_Snow_Free_Quality": _FakeDataset(
+            self.PREFIX + "AllAngle_Composite_Snow_Free_Quality": _FakeDataset(
                 [[0, 0], [1, 2]], {"_FillValue": 255}, dtype="uint8"
             ),
         }
@@ -327,7 +330,7 @@ class Hdf5ReaderTest(unittest.TestCase):
         fake = _fake_h5py(self._datasets(), self.ATTRS)
         with mock.patch.dict(sys.modules, {"h5py": fake}):
             with self.assertRaises(KeyError):
-                bm.read_hdf5_tile(self.NAME, layer="AllAngle_Composite_Snow_Free")
+                bm.read_hdf5_tile(self.NAME, layer="NearNadir_Composite_Snow_Free")
 
     def test_float_dtype_fallback_scale_and_fill(self):
         # First real Collection-2 granule: no scale_factor attribute.
@@ -335,10 +338,10 @@ class Hdf5ReaderTest(unittest.TestCase):
         # scale 1, offset 0, fill -999.9 -- applied with explicit
         # warning, never silently, and -999.9 must become missing.
         datasets = {
-            self.PREFIX + "NearNadir_Composite_Snow_Free": _FakeDataset(
+            self.PREFIX + "AllAngle_Composite_Snow_Free": _FakeDataset(
                 [[1.5, -999.9, float("nan")]], {}, dtype="float32"
             ),
-            self.PREFIX + "NearNadir_Composite_Snow_Free_Quality": _FakeDataset(
+            self.PREFIX + "AllAngle_Composite_Snow_Free_Quality": _FakeDataset(
                 [[0, 0, 0]], {}, dtype="uint8"
             ),
         }

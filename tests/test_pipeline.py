@@ -32,6 +32,60 @@ import validate_outputs as vo  # noqa: E402
 REPO = Path(__file__).resolve().parents[1]
 GOVERNORATES = REPO / "data" / "reference" / "governorates.json"
 FAKE_CREDENTIAL = "unit-test-credential-value"
+FLARES = REPO / "data" / "reference" / "flares_syria.geojson"
+
+
+def write_flare_reference(directory, points=((35.0, 40.0),), **overrides):
+    """Synthetic frozen flare reference + matching provenance.
+
+    ``points`` are (lat, lon). Keyword overrides replace provenance
+    fields (e.g. license=..., sha256=..., features_total=...) to test
+    the fail-closed loader. Returns the GeoJSON path; the provenance
+    file is its sibling ``*.provenance.json``.
+    """
+    directory = Path(directory)
+    directory.mkdir(parents=True, exist_ok=True)
+    features = [
+        {
+            "type": "Feature",
+            "geometry": {"type": "Point", "coordinates": [lon, lat]},
+            "properties": {
+                "ogim_id": overrides.get("ogim_ids", [i + 1 for i in range(len(points))])[i],
+                "name": f"SYNTHETIC-{i}",
+                "country": "SYRIA",
+            },
+        }
+        for i, (lat, lon) in enumerate(points)
+    ]
+    if "features" in overrides:
+        features = overrides["features"]
+    geojson_path = directory / "flares_syria.geojson"
+    geojson_path.write_text(
+        json.dumps({"type": "FeatureCollection", "features": features}),
+        encoding="utf-8",
+    )
+    provenance = {
+        "source": {
+            "name": "Synthetic flare source",
+            "version": "0-test",
+            "doi": "10.0000/synthetic",
+            "license": overrides.get("license", "CC BY 4.0"),
+            "attribution": "Synthetic flare source (test fixture)",
+        },
+        "counts": {
+            "features_total": overrides.get("features_total", len(features)),
+        },
+        "output": {
+            "sha256": overrides.get(
+                "sha256",
+                hashlib.sha256(geojson_path.read_bytes()).hexdigest(),
+            ),
+        },
+    }
+    (directory / "flares_syria.provenance.json").write_text(
+        json.dumps(provenance), encoding="utf-8"
+    )
+    return geojson_path
 TODAY = date(2026, 12, 23)
 HDF5_BODY = pl.HDF5_MAGIC + b"\x00" * 4096
 
@@ -885,6 +939,11 @@ class EndToEndTest(unittest.TestCase):
             ),
             encoding="utf-8",
         )
+        # Synthetic flare exactly on a synthetic cell centre, so the
+        # 5 km mask really excludes governorate pixels in the run.
+        self.flares = write_flare_reference(
+            root / "reference", points=((36.25, 36.25),)
+        )
         self.discovery = root / "discovery.json"
         self.discovery.write_text(
             json.dumps(
@@ -905,6 +964,7 @@ class EndToEndTest(unittest.TestCase):
             raw_dir=self.raw_dir,
             out_dir=self.out_dir,
             governorates_path=GOVERNORATES,
+            flares_path=self.flares,
             boundaries_file=self.boundaries,
             min_granule_bytes=100,
         )
@@ -937,7 +997,7 @@ class EndToEndTest(unittest.TestCase):
             csv_rows = list(csv.DictReader(handle))
         self.assertEqual(len(csv_rows), 15)  # national + 14 governorates
         self.assertEqual(csv_rows[0]["level"], "national")
-        self.assertEqual(csv_rows[0]["flare_masked"], "False")
+        self.assertEqual(csv_rows[0]["flare_masked"], "True")
 
         doc = json.loads(json_path.read_text(encoding="utf-8"))
         self.assertEqual(len(doc["rows"]), 15)
@@ -964,7 +1024,45 @@ class EndToEndTest(unittest.TestCase):
             provenance["boundaries"]["resource_sha256"],
             hashlib.sha256(self.boundaries.read_bytes()).hexdigest(),
         )
-        self.assertFalse(provenance["method"]["flare_masked"])
+        self.assertTrue(provenance["method"]["flare_masked"])
+        self.assertTrue(doc["flare_masked"])
+        self.assertTrue(all(r["flare_masked"] for r in doc["rows"]))
+        self.assertTrue(all(
+            r["flare_mask_radius_km"] == 5.0 for r in doc["rows"]))
+        national_row = doc["rows"][0]
+        self.assertGreater(national_row["flare_masked_area_km2"], 0)
+        self.assertGreater(national_row["flare_masked_area_share"], 0)
+        self.assertGreater(national_row["flare_masked_sol_share"], 0)
+        self.assertNotIn("flare_mask_not_applied",
+                         national_row["headline_blockers"])
+        self.assertFalse(national_row["headline_eligible"])  # ref-lit gate
+        flare_block = provenance["method"]["flare_mask"]
+        self.assertTrue(flare_block["applied"])
+        self.assertEqual(flare_block["radius_km"], 5.0)
+        self.assertEqual(
+            [e["radius_km"] for e in flare_block["sensitivity"]],
+            [1.4, 2.5, 5.0, 10.0])
+        self.assertEqual(doc["flare_mask"]["sensitivity"],
+                         flare_block["sensitivity"])
+        self.assertEqual(flare_block["reference"]["site_count"], 1)
+        self.assertTrue(summary["flare_masked"])
+        self.assertGreater(summary["national_flare_masked_sol_share"], 0)
+        # Main-layer decision is documented in provenance, not implicit.
+        self.assertEqual(summary["layer"], "AllAngle_Composite_Snow_Free")
+        self.assertEqual(summary["layer_role"], "main")
+        self.assertEqual(provenance["layer"], pl.MAIN_LAYER)
+        self.assertEqual(provenance["layer_role"], "main")
+        self.assertEqual(provenance["method"]["layer_role"], "main")
+        self.assertEqual(provenance["method"]["main_layer"], pl.MAIN_LAYER)
+        self.assertEqual(
+            provenance["method"]["sensitivity_layer"], pl.SENSITIVITY_LAYER)
+        self.assertIn("main layer", provenance["method"]["layer_status"])
+        self.assertIn("never mixed", provenance["method"]["layer_status"])
+        self.assertEqual(doc["layer"], pl.MAIN_LAYER)
+        self.assertEqual(doc["layer_role"], "main")
+        self.assertTrue(all(r["layer_role"] == "main" for r in doc["rows"]))
+        self.assertTrue(
+            all(r["layer_role"] == "main" for r in csv_rows))
 
         run_manifest = json.loads(
             run_manifest_path.read_text(encoding="utf-8")
@@ -1004,6 +1102,28 @@ class EndToEndTest(unittest.TestCase):
         forced = self.run_pipeline(self.config(force=True))
         self.assertEqual(forced["status"], "completed")
 
+    def test_sensitivity_layer_run_writes_aggregates_not_site(self):
+        site = Path(self.tmp.name) / "site" / "data"
+        summary = self.run_pipeline(self.config(
+            layer=pl.SENSITIVITY_LAYER, site_data_dir=site))
+        self.assertEqual(summary["status"], "completed")
+        self.assertEqual(summary["layer"], "NearNadir_Composite_Snow_Free")
+        self.assertEqual(summary["layer_role"], "sensitivity")
+        # Sensitivity aggregates/provenance exist as their own series...
+        monthly = self.out_dir / "monthly"
+        self.assertTrue(any(
+            pl.SENSITIVITY_LAYER in p.name for p in monthly.iterdir()))
+        provenance = json.loads(next(
+            monthly.glob("*_provenance.json")).read_text(encoding="utf-8"))
+        self.assertEqual(provenance["layer_role"], "sensitivity")
+        self.assertIn("sensitivity layer",
+                      provenance["method"]["layer_status"])
+        self.assertIn("never mixed", provenance["method"]["layer_status"])
+        # ...but site/data (main series headline) is never replaced.
+        self.assertEqual(summary["site_outputs"], {})
+        self.assertIn("site/data not written", summary["site_data_note"])
+        self.assertFalse((site / "latest.json").exists())
+
     def test_missing_token_fails_before_any_network(self):
         def exploding_opener(url, headers, timeout):
             raise AssertionError("network must not be touched")
@@ -1033,6 +1153,7 @@ class EndToEndTest(unittest.TestCase):
             "--raw-dir", str(self.raw_dir),
             "--out-dir", str(self.out_dir),
             "--governorates", str(GOVERNORATES),
+            "--flares", str(self.flares),
             "--boundaries-file", str(self.boundaries),
             "--min-granule-bytes", "100",
             "--as-of", "2026-12-23",
@@ -1091,6 +1212,14 @@ class WorkflowContractTest(unittest.TestCase):
         self.assertIn("python3 src/pipeline.py monthly", self.text)
         self.assertIn("h5py", self.text)
 
+    def test_layer_input_defaults_to_main_and_is_passed_through(self):
+        self.assertIn("layer:", self.text)
+        self.assertIn("- AllAngle_Composite_Snow_Free", self.text)
+        self.assertIn("- NearNadir_Composite_Snow_Free", self.text)
+        self.assertIn("default: AllAngle_Composite_Snow_Free", self.text)
+        self.assertIn("INPUT_LAYER: ${{ inputs.layer }}", self.text)
+        self.assertIn('--layer "$INPUT_LAYER"', self.text)
+
     def test_artifact_allowlist_and_raw_deletion(self):
         self.assertIn("actions/upload-artifact", self.text)
         self.assertIn("            data/processed\n", self.text)
@@ -1126,7 +1255,7 @@ class SiteDataTest(unittest.TestCase):
              "coverage_share": 0.99, "share_of_national_sol": 0.1}
             for r in refs]
         doc = {"period": "2026-10", "product": "VJ146A3",
-               "layer": "NearNadir_Composite_Snow_Free", "rows": rows,
+               "layer": pl.MAIN_LAYER, "rows": rows,
                "flare_masked": False}
         with tempfile.TemporaryDirectory() as td:
             out = Path(td) / "processed"; site = Path(td) / "site" / "data"
@@ -1316,7 +1445,7 @@ class WorkflowPipelineContractTest(unittest.TestCase):
              "mean_radiance":0.5,"coverage_share":0.99,
              "share_of_national_sol":0.1} for r in refs]
         doc = {"period":"2026-10","product":"VJ146A3",
-               "layer":"NearNadir_Composite_Snow_Free","rows":rows,
+               "layer":pl.MAIN_LAYER,"rows":rows,
                "flare_masked":False}
         with tempfile.TemporaryDirectory() as td:
             site = Path(td)/"site"/"data"
@@ -1325,6 +1454,454 @@ class WorkflowPipelineContractTest(unittest.TestCase):
                                generated_at="2026-12-23T00:00:00Z")
             self.assertEqual(vo.validate(site), [])
             self.assertEqual(vo.main([str(site)]), 0)
+
+
+class LayerAndLatestTest(unittest.TestCase):
+    """Main/sensitivity layer roles + backfill-safe latest (2026-12-23).
+
+    AllAngle_Composite_Snow_Free is the main layer by default,
+    NearNadir_Composite_Snow_Free the selectable sensitivity layer;
+    series never mix (product, layer) pairs, and latest/geojson/cities
+    always come from the maximum processed period in the series.
+    """
+
+    @staticmethod
+    def govs_and_rows(sol):
+        refs, _ = pl.load_governorate_refs(GOVERNORATES)
+        govs = [pl.MatchedGovernorate(
+            ref=r, rings=[[(35.0 + i, 33.0), (36.0 + i, 33.0),
+                           (36.0 + i, 34.0), (35.0 + i, 34.0)]],
+            matched_by="test", source_pcode=None,
+            source_name_en=None, source_name_ar=None)
+            for i, r in enumerate(refs)]
+        rows = [{"level": "national", "iso3166_2": "SY", "status": "ok",
+                 "sol": sol, "mean_radiance": 1.0, "coverage_share": 1.0,
+                 "share_of_national_sol": 1.0}] + [
+            {"level": "governorate", "iso3166_2": r.iso3166_2,
+             "pcode_legacy": r.pcode_legacy, "name_ar": r.name_ar,
+             "name_en": r.name_en, "status": "ok", "sol": sol / 14,
+             "mean_radiance": 0.5, "coverage_share": 0.99,
+             "share_of_national_sol": 1 / 14}
+            for r in refs]
+        return govs, rows
+
+    def doc(self, period, sol, product="VJ146A3", layer=None):
+        _, rows = self.govs_and_rows(sol)
+        return {"period": period, "product": product,
+                "layer": layer or pl.MAIN_LAYER, "rows": rows,
+                "flare_masked": False}
+
+    @staticmethod
+    def plant(out_dir, doc):
+        monthly = out_dir / "monthly"
+        monthly.mkdir(parents=True, exist_ok=True)
+        name = (f"{doc['period']}_{doc['product']}_{doc['layer']}"
+                "_governorates.json")
+        (monthly / name).write_text(json.dumps(doc), encoding="utf-8")
+
+    def write_site(self, td, current):
+        govs, _ = self.govs_and_rows(0.0)
+        out = Path(td) / "processed"
+        site = Path(td) / "site" / "data"
+        pl.write_site_data(site, out_dir=out, aggregates_doc=current,
+                           governorates=govs,
+                           generated_at="2026-12-23T00:00:00Z")
+        return out, site
+
+    def test_main_layer_is_the_default_everywhere(self):
+        self.assertEqual(pl.MAIN_LAYER, "AllAngle_Composite_Snow_Free")
+        self.assertEqual(pl.SENSITIVITY_LAYER,
+                         "NearNadir_Composite_Snow_Free")
+        self.assertEqual(pl.DEFAULT_LAYER, pl.MAIN_LAYER)
+        self.assertEqual(pl.PipelineConfig().layer, pl.MAIN_LAYER)
+        args = pl.build_parser().parse_args(["monthly"])
+        self.assertEqual(args.layer, pl.MAIN_LAYER)
+        self.assertEqual(bm.DEFAULT_LAYER, pl.MAIN_LAYER)
+        self.assertEqual(vo.MAIN_LAYER, pl.MAIN_LAYER)
+        self.assertEqual(vo.SENSITIVITY_LAYER, pl.SENSITIVITY_LAYER)
+
+    def test_sensitivity_layer_selectable_roles_and_unknown_rejected(self):
+        args = pl.build_parser().parse_args(
+            ["monthly", "--layer", pl.SENSITIVITY_LAYER])
+        self.assertEqual(args.layer, pl.SENSITIVITY_LAYER)
+        pl.PipelineConfig(layer=pl.SENSITIVITY_LAYER).validate()
+        self.assertEqual(pl.layer_role(pl.MAIN_LAYER), "main")
+        self.assertEqual(pl.layer_role(pl.SENSITIVITY_LAYER), "sensitivity")
+        self.assertEqual(
+            pl.layer_role("OffNadir_Composite_Snow_Free"), "other")
+        self.assertIn("main layer", pl.layer_status(pl.MAIN_LAYER))
+        self.assertIn("sensitivity layer",
+                      pl.layer_status(pl.SENSITIVITY_LAYER))
+        with self.assertRaises(pl.PipelineError):
+            pl.PipelineConfig(layer="Bogus_Composite_Snow_Free").validate()
+        with self.assertRaises(SystemExit):
+            pl.build_parser().parse_args(
+                ["monthly", "--layer", "Bogus_Composite_Snow_Free"])
+
+    def test_backfill_older_month_keeps_latest_at_max_period(self):
+        with tempfile.TemporaryDirectory() as td:
+            out = Path(td) / "processed"
+            # November already processed; the run backfills September.
+            self.plant(out, self.doc("2026-11", sol=110.0))
+            _, site = self.write_site(td, self.doc("2026-09", sol=90.0))
+            latest = json.loads((site / "latest.json").read_text())
+            self.assertEqual(latest["period"], "2026-11")
+            self.assertEqual(latest["month"], "2026-11")
+            self.assertEqual(latest["latest_period"], "2026-11")
+            self.assertEqual(latest["run_period"], "2026-09")
+            self.assertEqual(latest["index"], 110.0)  # November, not run
+            self.assertEqual(latest["layer"], pl.MAIN_LAYER)
+            self.assertEqual(latest["layer_role"], "main")
+            geo = json.loads((site / "governorates.geojson").read_text())
+            self.assertEqual(geo["period"], "2026-11")
+            self.assertTrue(all(
+                f["properties"]["period"] == "2026-11"
+                for f in geo["features"]))
+            cities = json.loads((site / "cities.json").read_text())
+            self.assertEqual(cities["period"], "2026-11")
+            with (site / "series.csv").open(newline="") as fh:
+                series = list(csv.DictReader(fh))
+            self.assertEqual(sorted({r["period"] for r in series}),
+                             ["2026-09", "2026-11"])
+            self.assertEqual({r["layer"] for r in series}, {pl.MAIN_LAYER})
+            self.assertEqual(vo.validate(site), [])
+
+    def test_series_never_mixes_layers_or_products(self):
+        with tempfile.TemporaryDirectory() as td:
+            out = Path(td) / "processed"
+            # Newer months exist, but in OTHER series: sensitivity
+            # layer and the other product. Neither may enter the main
+            # series or become "latest".
+            self.plant(out, self.doc("2026-12", sol=999.0,
+                                     layer=pl.SENSITIVITY_LAYER))
+            self.plant(out, self.doc("2026-12", sol=888.0,
+                                     product="VNP46A3"))
+            _, site = self.write_site(td, self.doc("2026-10", sol=100.0))
+            latest = json.loads((site / "latest.json").read_text())
+            self.assertEqual(latest["period"], "2026-10")
+            self.assertEqual(latest["index"], 100.0)
+            with (site / "series.csv").open(newline="") as fh:
+                series = list(csv.DictReader(fh))
+            self.assertEqual({r["period"] for r in series}, {"2026-10"})
+            self.assertEqual({r["product"] for r in series}, {"VJ146A3"})
+            self.assertEqual({r["layer"] for r in series}, {pl.MAIN_LAYER})
+            self.assertEqual(vo.validate(site), [])
+
+    def test_write_site_data_refuses_sensitivity_layer(self):
+        with tempfile.TemporaryDirectory() as td:
+            govs, _ = self.govs_and_rows(0.0)
+            with self.assertRaises(pl.PipelineError) as ctx:
+                pl.write_site_data(
+                    Path(td) / "site", out_dir=Path(td) / "processed",
+                    aggregates_doc=self.doc(
+                        "2026-10", sol=1.0, layer=pl.SENSITIVITY_LAYER),
+                    governorates=govs,
+                    generated_at="2026-12-23T00:00:00Z")
+            self.assertIn("main layer", str(ctx.exception))
+            self.assertFalse((Path(td) / "site" / "latest.json").exists())
+
+    def test_validator_fails_when_latest_is_not_max_period(self):
+        with tempfile.TemporaryDirectory() as td:
+            out = Path(td) / "processed"
+            self.plant(out, self.doc("2026-11", sol=110.0))
+            _, site = self.write_site(td, self.doc("2026-09", sol=90.0))
+            self.assertEqual(vo.validate(site), [])
+            # Simulate the old backfill regression: latest rewound to
+            # the run month while series.csv still reaches November.
+            latest = json.loads((site / "latest.json").read_text())
+            latest["period"] = latest["month"] = "2026-09"
+            (site / "latest.json").write_text(json.dumps(latest))
+            errors = vo.validate(site)
+            self.assertTrue(any("maximum" in e for e in errors), errors)
+            self.assertEqual(vo.main([str(site)]), 1)
+
+    def test_validator_fails_on_mixed_series_and_sensitivity_latest(self):
+        with tempfile.TemporaryDirectory() as td:
+            _, site = self.write_site(td, self.doc("2026-10", sol=100.0))
+            self.assertEqual(vo.validate(site), [])
+            with (site / "series.csv").open(newline="") as fh:
+                rows = list(csv.DictReader(fh))
+                fields = list(rows[0])
+            rows.append({**rows[0], "layer": pl.SENSITIVITY_LAYER})
+            with (site / "series.csv").open("w", newline="") as fh:
+                writer = csv.DictWriter(fh, fieldnames=fields)
+                writer.writeheader()
+                writer.writerows(rows)
+            errors = vo.validate(site)
+            self.assertTrue(any("mix layers" in e for e in errors), errors)
+        with tempfile.TemporaryDirectory() as td:
+            _, site = self.write_site(td, self.doc("2026-10", sol=100.0))
+            latest = json.loads((site / "latest.json").read_text())
+            latest["layer"] = pl.SENSITIVITY_LAYER
+            latest["layer_role"] = "sensitivity"
+            (site / "latest.json").write_text(json.dumps(latest))
+            errors = vo.validate(site)
+            self.assertTrue(any("main layer" in e for e in errors), errors)
+
+
+
+class FlareMaskTest(unittest.TestCase):
+    """Gas-flare masking wired into the pipeline (OGIM frozen mask).
+
+    Synthetic coordinates only, except the committed-reference test
+    which loads the real frozen extract (157 OGIM sites, CC BY 4.0)
+    and checks its provenance cross-verification.
+    """
+
+    def test_committed_reference_loads_and_verifies(self):
+        reference = pl.load_flare_reference(FLARES)
+        self.assertEqual(len(reference.points), 157)
+        self.assertEqual(reference.meta["site_count"], 157)
+        self.assertEqual(
+            reference.meta["sites_by_country"],
+            {"IRAQ": 6, "JORDAN": 1, "SYRIA": 147, "TURKEY": 3},
+        )
+        self.assertEqual(reference.meta["source"]["license"], "CC BY 4.0")
+        self.assertEqual(
+            reference.meta["reference_sha256"],
+            hashlib.sha256(FLARES.read_bytes()).hexdigest(),
+        )
+        for lat, lon in reference.points:
+            self.assertTrue(-90.0 <= lat <= 90.0)
+            self.assertTrue(-180.0 <= lon <= 180.0)
+
+    def test_loader_fails_closed(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            # Missing reference / missing provenance.
+            with self.assertRaises(pl.PipelineError):
+                pl.load_flare_reference(root / "nope.geojson")
+            path = write_flare_reference(root / "a")
+            (root / "a" / "flares_syria.provenance.json").unlink()
+            with self.assertRaises(pl.PipelineError):
+                pl.load_flare_reference(path)
+            # Empty site list must never yield an unmasked mask.
+            empty = write_flare_reference(root / "b", points=())
+            with self.assertRaises(pl.PipelineError):
+                pl.load_flare_reference(empty)
+            # Swapped/corrupted bytes: provenance SHA mismatch.
+            swapped = write_flare_reference(root / "c", sha256="0" * 64)
+            with self.assertRaises(pl.PipelineError) as ctx:
+                pl.load_flare_reference(swapped)
+            self.assertIn("SHA-256", str(ctx.exception))
+            # Count mismatch and wrong license.
+            counted = write_flare_reference(root / "d", features_total=99)
+            with self.assertRaises(pl.PipelineError):
+                pl.load_flare_reference(counted)
+            licensed = write_flare_reference(root / "e", license="CC BY-NC 4.0")
+            with self.assertRaises(pl.PipelineError):
+                pl.load_flare_reference(licensed)
+            # Duplicate ogim_id and out-of-range coordinates.
+            dup = write_flare_reference(
+                root / "f",
+                points=((35.0, 40.0), (35.1, 40.1)),
+                ogim_ids=[7, 7],
+            )
+            with self.assertRaises(pl.PipelineError):
+                pl.load_flare_reference(dup)
+            bad = write_flare_reference(root / "g", points=((95.0, 40.0),))
+            with self.assertRaises(pl.PipelineError):
+                pl.load_flare_reference(bad)
+
+    def _grid(self, data, bbox):
+        return bm.RasterGrid(
+            data=tuple(tuple(row) for row in data),
+            bbox=bm.BBox(*bbox), layer=pl.DEFAULT_LAYER,
+        )
+
+    def test_mask_excludes_numerator_and_denominator(self):
+        # Bright flare cell (100) + dim town cell (2), both QA 0.
+        radiance = self._grid([[100.0, 2.0]], (0.0, 0.0, 2.0, 1.0))
+        quality = self._grid([[0.0, 0.0]], (0.0, 0.0, 2.0, 1.0))
+        govs = [fake_gov("A", [rect(0, 0, 2, 1)])]
+        config = pl.PipelineConfig(expected_total_area_km2=None)
+        weights, _ = pl.rasterize_weights(govs, radiance, supersample=1)
+        with tempfile.TemporaryDirectory() as td:
+            # Flare exactly on the bright cell's centre (0.5N, 0.5E).
+            path = write_flare_reference(td, points=((0.5, 0.5),))
+            reference = pl.load_flare_reference(path)
+        mask = pl.build_flare_mask(radiance, reference)
+        self.assertEqual(mask.primary_cells, frozenset({(0, 0)}))
+        rows, sensitivity = pl.aggregate_with_flare_sensitivity(
+            radiance, quality, None, weights, govs, config, "2026-11",
+            flare_mask=mask,
+        )
+        national = rows[0]
+        area = pl.pixel_area_km2(radiance, 0)
+        # Denominator is the retained cell only; SOL/mean exclude
+        # the flare cell entirely (not zeroed into the mean).
+        self.assertAlmostEqual(national["total_area_km2"], area)
+        self.assertAlmostEqual(national["valid_area_km2"], area)
+        self.assertAlmostEqual(national["sol"], 2.0 * area)
+        self.assertAlmostEqual(national["mean_radiance"], 2.0)
+        self.assertAlmostEqual(national["coverage_share"], 1.0)
+        self.assertTrue(national["flare_masked"])
+        self.assertEqual(national["flare_mask_radius_km"], 5.0)
+        self.assertAlmostEqual(national["flare_masked_area_km2"], area)
+        self.assertAlmostEqual(national["flare_masked_area_share"], 0.5)
+        self.assertAlmostEqual(
+            national["flare_masked_sol_observed"], 100.0 * area)
+        self.assertAlmostEqual(
+            national["flare_masked_sol_share"], 100.0 / 102.0)
+        self.assertNotIn("flare_mask_not_applied",
+                         national["headline_blockers"])
+        # Sensitivity: all four radii mask the centre cell here, and
+        # the 5 km entry reproduces the headline denominator/SOL.
+        self.assertEqual([e["radius_km"] for e in sensitivity],
+                         [1.4, 2.5, 5.0, 10.0])
+        primary = next(e for e in sensitivity if e["is_primary"])
+        self.assertAlmostEqual(
+            primary["national"]["total_area_km2"],
+            national["total_area_km2"])
+        self.assertAlmostEqual(
+            primary["national"]["sol_observed"], national["sol_observed"])
+        for entry in sensitivity:
+            self.assertAlmostEqual(
+                entry["national"]["flare_masked_sol_share"], 100.0 / 102.0)
+        # Without a mask the same aggregation is honestly unmasked.
+        unmasked = pl.aggregate(
+            radiance, quality, None, weights, govs, config, "2026-11")
+        self.assertFalse(unmasked[0]["flare_masked"])
+        self.assertAlmostEqual(unmasked[0]["sol"], 102.0 * area)
+        self.assertIn("flare_mask_not_applied",
+                      unmasked[0]["headline_blockers"])
+
+    def test_sensitivity_bands_are_cumulative(self):
+        # Hand-built nested masks: 10 km also masks the town cell.
+        radiance = self._grid([[100.0, 2.0]], (0.0, 0.0, 2.0, 1.0))
+        quality = self._grid([[0.0, 0.0]], (0.0, 0.0, 2.0, 1.0))
+        govs = [fake_gov("A", [rect(0, 0, 2, 1)])]
+        config = pl.PipelineConfig(expected_total_area_km2=None)
+        weights, _ = pl.rasterize_weights(govs, radiance, supersample=1)
+        reference = pl.FlareReference(points=((0.5, 0.5),), meta={})
+        mask = pl.FlareMask(
+            reference=reference,
+            radius_km=5.0,
+            primary_cells=frozenset({(0, 0)}),
+            cells_by_radius={
+                1.4: frozenset(),
+                2.5: frozenset(),
+                5.0: frozenset({(0, 0)}),
+                10.0: frozenset({(0, 0), (0, 1)}),
+            },
+        )
+        _rows, sensitivity = pl.aggregate_with_flare_sensitivity(
+            radiance, quality, None, weights, govs, config, "2026-11",
+            flare_mask=mask,
+        )
+        area = pl.pixel_area_km2(radiance, 0)
+        sols = [e["national"]["sol_observed"] for e in sensitivity]
+        self.assertAlmostEqual(sols[0], 102.0 * area)   # 1.4 km: nothing
+        self.assertAlmostEqual(sols[1], 102.0 * area)   # 2.5 km: nothing
+        self.assertAlmostEqual(sols[2], 2.0 * area)     # 5 km primary
+        self.assertIsNone(sols[3])                      # 10 km: all masked
+        masked_shares = [
+            e["national"]["flare_masked_area_share"] for e in sensitivity]
+        self.assertEqual(masked_shares, [0.0, 0.0, 0.5, 1.0])
+
+    def test_build_flare_mask_nested_on_fine_grid(self):
+        # ~0.02-degree cells (~2 km): radii mask growing discs.
+        cols = rows = 21
+        radiance = self._grid(
+            [[1.0] * cols for _ in range(rows)], (39.79, 34.79, 40.21, 35.21))
+        reference = pl.FlareReference(points=((35.0, 40.0),), meta={})
+        mask = pl.build_flare_mask(radiance, reference)
+        sets = [mask.cells_by_radius[r] for r in (1.4, 2.5, 5.0, 10.0)]
+        for smaller, bigger in zip(sets, sets[1:]):
+            self.assertTrue(smaller < bigger)  # strict nesting here
+        self.assertEqual(mask.primary_cells, mask.cells_by_radius[5.0])
+        self.assertIn((10, 10), mask.primary_cells)  # centre cell
+
+    def test_missing_flare_reference_fails_before_network(self):
+        def exploding_opener(url, headers, timeout):
+            raise AssertionError("network must not be touched")
+
+        with tempfile.TemporaryDirectory() as td:
+            config = pl.PipelineConfig(
+                period="2026-11",
+                flares_path=Path(td) / "missing.geojson",
+                raw_dir=Path(td) / "raw",
+                out_dir=Path(td) / "processed",
+                governorates_path=GOVERNORATES,
+            )
+            with self.assertRaises(pl.PipelineError) as ctx:
+                pl.run_monthly(
+                    config,
+                    environ={pl.TOKEN_ENV_VAR: FAKE_CREDENTIAL},
+                    opener=exploding_opener,
+                    today=TODAY,
+                    sleep=lambda s: None,
+                )
+            self.assertIn("flare", str(ctx.exception).lower())
+
+    def test_site_series_refuses_mixed_flare_definitions(self):
+        govs, rows = LayerAndLatestTest.govs_and_rows(100.0)
+        masked_rows = [dict(r, flare_masked=True) for r in rows]
+        current = {"period": "2026-11", "product": "VJ146A3",
+                   "layer": pl.MAIN_LAYER, "rows": masked_rows,
+                   "flare_masked": True,
+                   "flare_mask": {"applied": True, "radius_km": 5.0}}
+        with tempfile.TemporaryDirectory() as td:
+            out = Path(td) / "processed"
+            # Prior month on disk is unmasked (the pre-mask series).
+            LayerAndLatestTest.plant(
+                out, {"period": "2026-10", "product": "VJ146A3",
+                      "layer": pl.MAIN_LAYER, "rows": rows,
+                      "flare_masked": False})
+            with self.assertRaises(pl.PipelineError) as ctx:
+                pl.write_site_data(
+                    Path(td) / "site" / "data", out_dir=out,
+                    aggregates_doc=current, governorates=govs,
+                    generated_at="2026-12-23T00:00:00Z")
+            self.assertIn("mixes flare-masked", str(ctx.exception))
+            self.assertFalse(
+                (Path(td) / "site" / "data" / "latest.json").exists())
+
+    def test_validator_rejects_mixed_flare_series_and_bare_true(self):
+        govs, rows = LayerAndLatestTest.govs_and_rows(100.0)
+        masked_rows = [dict(r, flare_masked=True,
+                            flare_mask_radius_km=5.0) for r in rows]
+        doc = {"period": "2026-10", "product": "VJ146A3",
+               "layer": pl.MAIN_LAYER, "rows": masked_rows,
+               "flare_masked": True,
+               "flare_mask": {
+                   "applied": True, "radius_km": 5.0,
+                   "reference": {"reference_sha256": "x" * 64,
+                                 "site_count": 157},
+                   "sensitivity": [{"radius_km": r}
+                                   for r in (1.4, 2.5, 5.0, 10.0)],
+               }}
+        with tempfile.TemporaryDirectory() as td:
+            site = Path(td) / "site" / "data"
+            pl.write_site_data(site, out_dir=Path(td) / "processed",
+                               aggregates_doc=doc, governorates=govs,
+                               generated_at="2026-12-23T00:00:00Z")
+            self.assertEqual(vo.validate(site), [])
+            latest = json.loads((site / "latest.json").read_text())
+            self.assertTrue(latest["flare_masked"])
+            self.assertTrue(latest["national"]["flare_masked"])
+            # Bare true without the sensitivity block must fail.
+            latest["flare_mask"] = {"applied": True, "radius_km": 5.0}
+            (site / "latest.json").write_text(json.dumps(latest))
+            errors = vo.validate(site)
+            self.assertTrue(any("sensitivity" in e for e in errors), errors)
+        with tempfile.TemporaryDirectory() as td:
+            site = Path(td) / "site" / "data"
+            pl.write_site_data(site, out_dir=Path(td) / "processed",
+                               aggregates_doc=doc, governorates=govs,
+                               generated_at="2026-12-23T00:00:00Z")
+            with (site / "series.csv").open(newline="") as fh:
+                series = list(csv.DictReader(fh))
+                fields = list(series[0])
+            series.append({**series[0], "period": "2026-09",
+                           "flare_masked": "False"})
+            with (site / "series.csv").open("w", newline="") as fh:
+                writer = csv.DictWriter(fh, fieldnames=fields)
+                writer.writeheader()
+                writer.writerows(series)
+            errors = vo.validate(site)
+            self.assertTrue(any("mix" in e and "flare" in e
+                                for e in errors), errors)
 
 
 if __name__ == "__main__":

@@ -120,12 +120,15 @@ SYRIA_BBOX = BBox(west=35.7, south=32.3, east=42.4, north=37.3)
 
 PRODUCTS = ("VNP46A3", "VJ146A3")
 
-#: Near-nadir (view zenith 0-20 deg) snow-free composite: the most
-#: view-angle-consistent monthly layer and the World Bank blackmarbler
-#: default.  This is a *configurable* default, not a settled methodology
-#: decision -- AllAngle_Composite_Snow_Free has more observations and must
-#: be compared as a sensitivity check (see docs/processing.md).
-DEFAULT_LAYER = "NearNadir_Composite_Snow_Free"
+#: Main monthly layer (docs/methodology.md 2.3 decision gate, applied
+#: 2026-12-23): AllAngle_Composite_Snow_Free.  The NearNadir QA-0
+#: coverage gate failed structurally (45.18% national coverage in
+#: 2026-10 while 99.675% of the area was observed at QA 0+1), so
+#: NearNadir_Composite_Snow_Free is the sensitivity layer -- a separate
+#: series, never mixed into the main one.  This reader-level default
+#: matches pipeline.MAIN_LAYER / pipeline.DEFAULT_LAYER and
+#: validate_outputs.MAIN_LAYER; keep all three in sync.
+DEFAULT_LAYER = "AllAngle_Composite_Snow_Free"
 
 _ANGLE_GROUPS = ("AllAngle", "NearNadir", "OffNadir")
 _SNOW_STATES = ("Snow_Covered", "Snow_Free")

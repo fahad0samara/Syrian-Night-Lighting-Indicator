@@ -20,6 +20,7 @@ from quality import (  # noqa: E402
     detect_outliers,
     detect_temporal_anomalies,
     find_missing_months,
+    flare_mask_cells,
     flare_mask_sensitivity,
     haversine_km,
     is_high_quality_daily,
@@ -133,6 +134,126 @@ class TestFlareMask(unittest.TestCase):
     def test_masked_share_no_light(self):
         share = masked_share([0.0, 0.0], [True, False])
         self.assertIsNone(share["masked_radiance_share"])
+
+
+class TestFlareMaskCells(unittest.TestCase):
+    """Windowed grid mask must equal build_flare_mask on the cell centres."""
+
+    # Synthetic grid only -- not real flare locations.  ~0.005 deg cells
+    # (~500 m, Black-Marble-like), lat 34.90..35.10, lon 39.90..40.10.
+    ROWS, COLS = 40, 40
+    WEST, NORTH, DX, DY = 39.90, 35.10, 0.005, 0.005
+    FLARES = [(35.0, 40.0), (35.08, 40.07), (34.88, 39.95)]  # 3rd: outside, S
+
+    def centres(self, rows=ROWS, cols=COLS, west=WEST, north=NORTH, dx=DX, dy=DY):
+        return [
+            (north - (r + 0.5) * dy, west + (c + 0.5) * dx)
+            for r in range(rows)
+            for c in range(cols)
+        ]
+
+    def expected(self, flares, radius, **grid):
+        rows = grid.get("rows", self.ROWS)
+        cols = grid.get("cols", self.COLS)
+        mask = build_flare_mask(self.centres(**grid), flares, radius_km=radius)
+        return {(i // cols, i % cols) for i, m in enumerate(mask) if m} \
+            if rows and cols else set()
+
+    def cells(self, flares, radius, **grid):
+        return flare_mask_cells(
+            grid.get("rows", self.ROWS), grid.get("cols", self.COLS),
+            grid.get("west", self.WEST), grid.get("north", self.NORTH),
+            grid.get("dx", self.DX), grid.get("dy", self.DY),
+            flares, radius_km=radius,
+        )
+
+    def test_equivalent_to_build_flare_mask_all_sensitivity_radii(self):
+        counts = []
+        for radius in FLARE_RADIUS_SENSITIVITY_KM:
+            got = self.cells(self.FLARES, radius)
+            self.assertEqual(got, self.expected(self.FLARES, radius),
+                             msg=f"radius {radius}")
+            self.assertTrue(got)  # every sensitivity radius masks something
+            counts.append(len(got))
+        self.assertEqual(counts, sorted(counts))  # monotonic in radius
+        self.assertLess(counts[0], counts[-1])
+
+    def test_equivalent_rectangular_cells_and_edge_flares(self):
+        # dx != dy, flares on/just outside each edge and corner.
+        grid = dict(rows=25, cols=60, west=39.9, north=35.1, dx=0.004, dy=0.008)
+        flares = [(35.1, 39.9), (34.9, 40.14), (35.0, 39.89), (35.0, 40.15),
+                  (35.0, 40.02)]
+        for radius in (0.0, 1.4, 5.0, 10.0, 25.0):
+            self.assertEqual(self.cells(flares, radius, **grid),
+                             self.expected(flares, radius, **grid),
+                             msg=f"radius {radius}")
+
+    def test_outside_flare_masks_only_reachable_edge_cells(self):
+        # Flare ~2.2 km south of the grid: nothing at 1.4 km, edge row at 5 km.
+        south = [(34.88, 40.0)]
+        self.assertEqual(self.cells(south, 1.4), set())
+        got = self.cells(south, 5.0)
+        self.assertTrue(got)
+        # Only the southernmost rows are within 5 km of the outside flare.
+        self.assertTrue(all(r >= self.ROWS - 5 for r, _ in got))
+        self.assertIn(self.ROWS - 1, {r for r, _ in got})
+
+    def test_far_flare_masks_nothing_but_empty_source_fails_closed(self):
+        self.assertEqual(self.cells([(0.0, 0.0)], 5.0), set())
+        with self.assertRaises(ValueError):
+            self.cells([], 5.0)
+        self.assertEqual(
+            flare_mask_cells(self.ROWS, self.COLS, self.WEST, self.NORTH,
+                             self.DX, self.DY, [], radius_km=5.0,
+                             allow_empty_flare_points=True),
+            set(),
+        )
+
+    def test_radius_zero_and_inclusive_boundary(self):
+        centre = self.centres()[20 * self.COLS + 20]
+        self.assertEqual(self.cells([centre], 0.0), {(20, 20)})
+        neighbour = self.centres()[20 * self.COLS + 21]
+        distance = haversine_km(*neighbour, *centre)
+        got = self.cells([centre], distance)
+        self.assertIn((20, 21), got)  # centre exactly at radius: masked
+        self.assertEqual(got, self.expected([centre], distance))
+
+    def test_antimeridian_wrap(self):
+        # Grid hugging +180; flare just across the dateline masks its edge.
+        grid = dict(rows=20, cols=20, west=179.9, north=0.05, dx=0.005, dy=0.005)
+        flares = [(0.0, -179.99)]
+        for radius in (1.4, 5.0, 10.0):
+            got = self.cells(flares, radius, **grid)
+            self.assertEqual(got, self.expected(flares, radius, **grid),
+                             msg=f"radius {radius}")
+            if radius >= 5.0:
+                self.assertTrue(got)
+
+    def test_huge_radius_masks_whole_grid(self):
+        got = self.cells(self.FLARES, 30_000.0)
+        self.assertEqual(len(got), self.ROWS * self.COLS)
+
+    def test_empty_grid(self):
+        self.assertEqual(self.cells(self.FLARES, 5.0, rows=0), set())
+        self.assertEqual(self.cells(self.FLARES, 5.0, cols=0), set())
+
+    def test_validation_fails_closed(self):
+        bad_calls = [
+            dict(rows=-1), dict(rows=2.5), dict(rows=True), dict(cols=-1),
+            dict(dx=0.0), dict(dx=-0.005), dict(dy=math.nan), dict(dy=math.inf),
+            dict(west=181.0), dict(north=91.0), dict(west=math.nan),
+            # Grid spilling past the antimeridian / south pole.
+            dict(west=179.99), dict(north=-89.99),
+        ]
+        for override in bad_calls:
+            with self.assertRaises(ValueError, msg=repr(override)):
+                self.cells(self.FLARES, 5.0, **override)
+        for radius in (-1.0, math.nan, math.inf, True, "5"):
+            with self.assertRaises(ValueError, msg=repr(radius)):
+                self.cells(self.FLARES, radius)
+        for flares in ([(91.0, 40.0)], [(35.0, 181.0)], [(math.nan, 40.0)]):
+            with self.assertRaises(ValueError, msg=repr(flares)):
+                self.cells(flares, 5.0)
 
 
 class TestOutliersAndMissing(unittest.TestCase):

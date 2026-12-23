@@ -5,6 +5,21 @@ Validates only what src/pipeline.py actually generates:
 site/data/{latest.json,series.csv,governorates.geojson,cities.json}.
 No national.index, valid_pixel_fraction, or aggregates.jsonl: those
 were phantom fields from a stale live workflow and are not generated.
+
+Series rules enforced here (mirroring src/pipeline.py write_site_data):
+site/data is ONE series -- one product, the main layer
+AllAngle_Composite_Snow_Free only (NearNadir is the sensitivity
+layer, a separate series, never mixed in and never the site
+headline) -- and latest.json/governorates.geojson/cities.json must
+all carry the maximum period present in series.csv. A backfill run
+of an older month must never move "latest" backwards; if it does,
+this validator fails instead of letting the site regress silently.
+
+Flare-mask rule: every month in the series must agree on
+flare_masked (mixing masked and unmasked months would bake the mask
+change into the trend), latest/rows/geojson must agree with it, and
+a flare_masked=true latest must carry the flare_mask block with the
+5 km primary radius and {1.4, 2.5, 5, 10} km sensitivity.
 """
 from __future__ import annotations
 import csv, json, re, sys
@@ -12,6 +27,11 @@ from pathlib import Path
 
 SITE_FILES = ("latest.json", "series.csv", "governorates.geojson", "cities.json")
 PERIOD_RE = re.compile(r"\d{4}-(0[1-9]|1[0-2])")
+# Must match src/pipeline.py MAIN_LAYER / SENSITIVITY_LAYER. Duplicated
+# on purpose: the validator is a standalone contract check and must
+# not import the pipeline it is checking.
+MAIN_LAYER = "AllAngle_Composite_Snow_Free"
+SENSITIVITY_LAYER = "NearNadir_Composite_Snow_Free"
 
 def validate(site_dir: Path) -> list[str]:
     errors: list[str] = []
@@ -68,8 +88,111 @@ def validate(site_dir: Path) -> list[str]:
         errors.append("cities.json must have 14 label points")
     if cities.get("period") != period:
         errors.append("cities period != latest period")
-    if not series or not any(r.get("period") == period for r in series):
-        errors.append("series.csv has no rows for latest period")
+    # --- one series, main layer only, latest == maximum period ---
+    if latest.get("layer") != MAIN_LAYER:
+        errors.append(
+            f"latest layer {latest.get('layer')!r} != main layer "
+            f"{MAIN_LAYER!r} (sensitivity/other layers are separate "
+            "series and must never be the site headline)"
+        )
+    if latest.get("layer_role") not in (None, "main"):
+        errors.append(f"latest layer_role {latest.get('layer_role')!r} != 'main'")
+    for name, doc in (("governorates.geojson", geo), ("cities.json", cities)):
+        if doc.get("period") not in (None, period):
+            errors.append(f"{name} period {doc.get('period')!r} != latest period {period!r}")
+        if doc.get("layer") not in (None, MAIN_LAYER):
+            errors.append(f"{name} layer {doc.get('layer')!r} != main layer {MAIN_LAYER!r}")
+        if doc.get("product") not in (None, latest.get("product")):
+            errors.append(f"{name} product {doc.get('product')!r} != latest product {latest.get('product')!r}")
+    for feature in geo.get("features") or []:
+        props = feature.get("properties") or {}
+        if props.get("period") not in (None, period):
+            errors.append(
+                f"geojson feature period {props.get('period')!r} != latest period {period!r}"
+            )
+            break
+    if not series:
+        errors.append("series.csv has no rows")
+    else:
+        series_periods = [r.get("period") for r in series]
+        bad = sorted({p for p in series_periods
+                      if not (isinstance(p, str) and PERIOD_RE.fullmatch(p))},
+                     key=str)
+        if bad:
+            errors.append(f"series.csv has invalid period(s): {bad}")
+        valid_periods = [p for p in series_periods
+                         if isinstance(p, str) and PERIOD_RE.fullmatch(p)]
+        if valid_periods:
+            max_period = max(valid_periods)
+            if period != max_period:
+                errors.append(
+                    f"latest period {period!r} is not the maximum "
+                    f"series period {max_period!r}; latest.json/"
+                    "governorates.geojson/cities.json must come from "
+                    "the maximum processed period, never from an "
+                    "older backfill run"
+                )
+        series_layers = sorted({r.get("layer") for r in series}, key=str)
+        if series_layers != [MAIN_LAYER]:
+            errors.append(
+                f"series.csv layers {series_layers} != [{MAIN_LAYER!r}]; "
+                "series must never mix layers"
+            )
+        series_products = sorted({r.get("product") for r in series}, key=str)
+        if len(series_products) != 1:
+            errors.append(
+                f"series.csv products {series_products} mix more than "
+                "one product; series must never mix products"
+            )
+        elif latest.get("product") not in (None, series_products[0]):
+            errors.append(
+                f"latest product {latest.get('product')!r} != series "
+                f"product {series_products[0]!r}"
+            )
+    # --- flare-mask consistency: one definition for the whole series ---
+    latest_flare = latest.get("flare_masked")
+    if latest_flare is not None and not isinstance(latest_flare, bool):
+        errors.append(f"latest flare_masked {latest_flare!r} is not a bool")
+    if isinstance(latest_flare, bool):
+        for row in rows:
+            if "flare_masked" in row and bool(row["flare_masked"]) != latest_flare:
+                errors.append(
+                    "latest row flare_masked disagrees with latest "
+                    f"flare_masked={latest_flare}")
+                break
+        for feature in geo.get("features") or []:
+            props = feature.get("properties") or {}
+            if "flare_masked" in props and bool(props["flare_masked"]) != latest_flare:
+                errors.append(
+                    "governorates.geojson flare_masked disagrees with "
+                    f"latest flare_masked={latest_flare}")
+                break
+        if series and "flare_masked" in series[0]:
+            series_flare = sorted({r.get("flare_masked") for r in series}, key=str)
+            if len(series_flare) != 1:
+                errors.append(
+                    f"series.csv flare_masked values {series_flare} mix "
+                    "flare-masked and unmasked months; re-ingest the "
+                    "unmasked month(s) before publishing")
+            elif series_flare[0] != str(latest_flare):
+                errors.append(
+                    f"series.csv flare_masked {series_flare[0]!r} != "
+                    f"latest flare_masked {latest_flare!r}")
+        if latest_flare:
+            block = latest.get("flare_mask") or {}
+            if block.get("applied") is not True or block.get("radius_km") != 5.0:
+                errors.append(
+                    "flare_masked=true but flare_mask block missing or "
+                    "primary radius != 5.0 km")
+            radii = [e.get("radius_km") for e in block.get("sensitivity") or []]
+            if radii != [1.4, 2.5, 5.0, 10.0]:
+                errors.append(
+                    f"flare sensitivity radii {radii} != [1.4, 2.5, 5.0, 10.0]")
+            reference = block.get("reference") or {}
+            if not reference.get("reference_sha256") or not reference.get("site_count"):
+                errors.append(
+                    "flare_masked=true but flare reference "
+                    "sha256/site_count missing from flare_mask block")
     return errors
 
 def main(argv=None) -> int:

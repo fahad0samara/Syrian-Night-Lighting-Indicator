@@ -23,10 +23,16 @@ One month, one product, two Syria tiles (``h21v05`` + ``h22v05``):
    hosts, is stripped on redirects elsewhere, and never appears in
    URLs, CLI arguments, logs, error messages or outputs. 401/403 fail
    immediately; there is no unauthenticated fallback.
-4. **Read** the HDF5 layer (default ``NearNadir_Composite_Snow_Free``
-   plus its ``_Num`` / ``_Quality`` companions) via
-   ``src/black_marble.py`` (h5py, imported lazily there), mosaic the
-   tiles and clip to an operational Syria bbox.
+4. **Read** the HDF5 layer (default main layer
+   ``AllAngle_Composite_Snow_Free`` plus its ``_Num`` / ``_Quality``
+   companions; ``NearNadir_Composite_Snow_Free`` is the sensitivity
+   layer, selectable via ``--layer`` as a separate series, never mixed
+   into the main one) via ``src/black_marble.py`` (h5py, imported
+   lazily there), mosaic the tiles and clip to an operational Syria
+   bbox. The layer decision follows docs/methodology.md 2.3: the
+   NearNadir QA-0 coverage gate failed structurally (45.18% national
+   coverage in 2026-10, 99.675% of the area observed at QA 0+1), so
+   AllAngle is the main layer and NearNadir the sensitivity layer.
 5. **Aggregate** per governorate and nationally with fractional
    pixel-area weights (supersampled scanline rasterisation of the
    boundary polygons; docs/methodology.md section 3): SOL
@@ -36,9 +42,16 @@ One month, one product, two Syria tiles (``h21v05`` + ``h22v05``):
    80-90% low-quality flag, <80% value withheld as a gap). QA 2
    (gap-filled) never enters any indicator; QA 1 only in a labelled
    sensitivity sum; negative/fill radiance is missing, counted, never
-   clipped silently. Gas-flare masking is NOT applied yet (no frozen
-   flare mask exists), so every output row says ``flare_masked=false``
-   and must not be read as the final headline series.
+   clipped silently. Gas-flare masking IS applied: the frozen OGIM
+   Syria extract ``data/reference/flares_syria.geojson`` (157 sites,
+   CC BY 4.0; provenance alongside it, SHA-256 verified fail-closed
+   before any download) defines a constant all-years union mask;
+   pixels whose centres lie within 5 km of a flare site are excluded
+   from numerator AND denominator, the masked area/SOL shares are
+   reported per row, and sensitivity at {1.4, 2.5, 5, 10} km is
+   recorded in aggregates/provenance. ``flare_masked=true`` is only
+   ever written when that mask was actually built and excluded
+   governorate pixels in the run.
 6. **Write** small aggregates only (CSV + JSON + provenance + a run
    manifest with SHA-256 of outputs, raw granules and the boundary
    resource) under ``--out-dir/monthly/``. Raw granules stay in
@@ -87,13 +100,89 @@ import black_marble as bm  # noqa: E402
 import cmr_discovery as cmr  # noqa: E402
 import indicators  # noqa: E402
 import manifest as manifest_mod  # noqa: E402
+import quality as quality_mod  # noqa: E402
 
 PIPELINE_VERSION = "0.1.0"
 TOKEN_ENV_VAR = "EARTHDATA_TOKEN"
 DEFAULT_PRODUCT = "VJ146A3"
 DEFAULT_TILES = cmr.SYRIA_TILES  # ("h21v05", "h22v05")
-DEFAULT_LAYER = bm.DEFAULT_LAYER  # NearNadir_Composite_Snow_Free
+# Layer roles (docs/methodology.md 2.3 decision gate, applied
+# 2026-12-23): AllAngle_Composite_Snow_Free is the MAIN layer -- the
+# NearNadir QA-0 coverage gate failed structurally (45.18% national
+# coverage in 2026-10 while 99.675% of the area was observed at
+# QA 0+1; the 0-20 degree view-zenith strip rarely yields >3 clear
+# observations per pixel per month). NearNadir_Composite_Snow_Free is
+# the SENSITIVITY layer. The two are different measurements (mixed
+# view angles vs near-nadir; different radiance levels) and must
+# never be mixed in one series: a series is one (product, layer)
+# pair, site/data publishes the main layer only, and every output
+# records its layer role in provenance. black_marble.DEFAULT_LAYER
+# is the same AllAngle layer (reader-level default unified with the
+# series decision); the pipeline is where the series decision lives.
+MAIN_LAYER = "AllAngle_Composite_Snow_Free"
+SENSITIVITY_LAYER = "NearNadir_Composite_Snow_Free"
+DEFAULT_LAYER = MAIN_LAYER
+assert MAIN_LAYER in bm.RADIANCE_LAYERS
+assert SENSITIVITY_LAYER in bm.RADIANCE_LAYERS
+
+
+def layer_role(layer: str) -> str:
+    """Series role of a radiance layer: main / sensitivity / other."""
+    if layer == MAIN_LAYER:
+        return "main"
+    if layer == SENSITIVITY_LAYER:
+        return "sensitivity"
+    return "other"
+
+
+def layer_status(layer: str) -> str:
+    """Provenance text naming the layer's role and the no-mixing rule."""
+    role = layer_role(layer)
+    if role == "main":
+        return (
+            "main layer (docs/methodology.md 2.3 decision gate: "
+            "NearNadir QA-0 coverage failed structurally, 45.18% "
+            "nationally in 2026-10); "
+            f"{SENSITIVITY_LAYER} is the sensitivity layer, a "
+            "separate series that is never mixed into this one and "
+            "whose radiance levels are not directly comparable"
+        )
+    if role == "sensitivity":
+        return (
+            "sensitivity layer (docs/methodology.md 2.3); the main "
+            f"layer is {MAIN_LAYER}. This run is a separate series: "
+            "never mixed into the main series, radiance levels not "
+            "directly comparable with it, and it does not replace "
+            "site/data"
+        )
+    return (
+        "non-main exploratory layer; the main layer is "
+        f"{MAIN_LAYER} and the sensitivity layer is "
+        f"{SENSITIVITY_LAYER} (docs/methodology.md 2.3). Separate "
+        "series only: never mixed into the main series and does not "
+        "replace site/data"
+    )
 DEFAULT_LIT_THRESHOLDS = (1.0, 5.0, 10.0)  # docs/methodology.md 3.2
+# Gas-flare mask (docs/calibration.md section 4, docs/methodology.md
+# 4.1): primary exclusion radius 5 km (World Bank Syria precedent),
+# mandatory sensitivity radii {1.4, 2.5, 5, 10} km. The frozen site
+# list is the OGIM v3.1 Syria extract (CC BY 4.0) committed under
+# data/reference/ with its provenance file; the loader verifies the
+# provenance SHA-256/count/license fail-closed, so a missing, empty,
+# corrupted or silently swapped reference stops the run before any
+# download instead of producing an unmasked "flare-masked" series.
+# Changing the radius or the site list is a series break: it changes
+# the input fingerprint and must be a documented new series version,
+# never a silent mid-series swap.
+FLARE_RADIUS_KM = quality_mod.FLARE_RADIUS_PRIMARY_KM  # 5.0
+FLARE_SENSITIVITY_RADII_KM = quality_mod.FLARE_RADIUS_SENSITIVITY_KM
+DEFAULT_FLARES_PATH = Path("data/reference/flares_syria.geojson")
+FLARE_MASK_RULE = (
+    "pixel-centre great-circle distance <= radius (inclusive) to any "
+    "site in the frozen constant all-years union mask; masked pixels "
+    "are excluded from numerator and denominator (never zeroed), and "
+    "the masked area/SOL shares are reported"
+)
 DEFAULT_LOOKBACK_MONTHS = 6
 # Operational clip window, deliberately wider than Syria itself; only
 # pixels inside a governorate polygon are ever aggregated, so a generous
@@ -141,6 +230,13 @@ class PipelineConfig:
     raw_dir: Path = Path("work/raw")
     out_dir: Path = Path("data/processed")
     governorates_path: Path = Path("data/reference/governorates.json")
+    # Frozen gas-flare reference (OGIM Syria extract). Loaded and
+    # verified fail-closed at the start of every run; there is no
+    # unmasked mode and no CLI switch to skip it. The provenance file
+    # defaults to the sibling "<name>.provenance.json" and its
+    # recorded SHA-256/count/license must match the GeoJSON exactly.
+    flares_path: Path = DEFAULT_FLARES_PATH
+    flares_provenance_path: Optional[Path] = None
     boundaries_file: Optional[Path] = None  # None = fetch from HDX
     hdx_dataset: str = DEFAULT_HDX_DATASET
     lookback_months: int = DEFAULT_LOOKBACK_MONTHS
@@ -1836,6 +1932,246 @@ def mosaic_tiles_data(
     return radiance, quality, num
 
 
+
+# ---------------------------------------------------------------------------
+# Gas-flare reference (frozen OGIM extract) + mask construction
+# ---------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class FlareReference:
+    """Verified frozen flare site list; ``points`` are (lat, lon)."""
+
+    points: tuple[tuple[float, float], ...]
+    meta: dict[str, Any]
+
+
+@dataclass(frozen=True)
+class FlareMask:
+    """Masked grid cells at the primary radius + every sensitivity radius.
+
+    ``cells_by_radius`` maps each sensitivity radius to the set of
+    (row, col) cells whose centres lie within it; ``primary_cells`` is
+    the 5 km set actually excluded from the headline aggregates. The
+    sets are nested (larger radius supersets smaller) by construction.
+    """
+
+    reference: FlareReference
+    radius_km: float
+    primary_cells: frozenset
+    cells_by_radius: dict[float, frozenset]
+
+    def summary(self) -> dict[str, Any]:
+        return {
+            "applied": True,
+            "radius_km": self.radius_km,
+            "sensitivity_radii_km": list(FLARE_SENSITIVITY_RADII_KM),
+            "rule": FLARE_MASK_RULE,
+            "reference": self.reference.meta,
+            "masked_cells_in_grid_by_radius": {
+                ("%g" % radius): len(cells)
+                for radius, cells in sorted(self.cells_by_radius.items())
+            },
+        }
+
+
+def _default_flares_provenance_path(flares_path: Path) -> Path:
+    name = flares_path.name
+    if name.endswith(".geojson"):
+        name = name[: -len(".geojson")] + ".provenance.json"
+    else:
+        name = name + ".provenance.json"
+    return flares_path.with_name(name)
+
+
+def load_flare_reference(
+    flares_path: Path,
+    provenance_path: Optional[Path] = None,
+) -> FlareReference:
+    """Load and verify the frozen flare reference, failing closed.
+
+    Every check must pass or the run stops with :class:`PipelineError`
+    before any network/download: the GeoJSON exists, is a non-empty
+    FeatureCollection of Point features with finite in-range
+    coordinates and unique ``ogim_id`` values; the provenance file
+    exists and its recorded output SHA-256, feature count and source
+    license (CC BY 4.0) match the GeoJSON actually on disk. An empty
+    or swapped site list must never silently produce an unmasked
+    series labelled ``flare_masked=true``.
+    """
+    provenance_path = provenance_path or _default_flares_provenance_path(
+        flares_path
+    )
+    try:
+        raw = flares_path.read_bytes()
+    except OSError as exc:
+        raise PipelineError(
+            f"cannot read flare reference {flares_path}: {exc}; "
+            "gas-flare masking is mandatory and has no unmasked "
+            "fallback (failing closed)"
+        ) from exc
+    try:
+        payload = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise PipelineError(
+            f"flare reference {flares_path} is not valid GeoJSON JSON: {exc}"
+        ) from exc
+    if not isinstance(payload, Mapping) or payload.get("type") != "FeatureCollection":
+        raise PipelineError(
+            f"flare reference {flares_path}: expected a GeoJSON "
+            f"FeatureCollection, got type="
+            f"{payload.get('type') if isinstance(payload, Mapping) else type(payload).__name__!r}"
+        )
+    features = payload.get("features")
+    if not isinstance(features, list) or not features:
+        raise PipelineError(
+            f"flare reference {flares_path}: features list is empty or "
+            "missing; refusing to build an unmasked flare mask"
+        )
+    points: list[tuple[float, float]] = []
+    ogim_ids: list[Any] = []
+    by_country: dict[str, int] = {}
+    for index, feature in enumerate(features):
+        what = f"flare reference {flares_path.name} feature {index}"
+        if not isinstance(feature, Mapping):
+            raise PipelineError(f"{what}: not an object")
+        geometry = feature.get("geometry")
+        if not isinstance(geometry, Mapping) or geometry.get("type") != "Point":
+            raise PipelineError(f"{what}: geometry must be a Point")
+        coords = geometry.get("coordinates")
+        if (
+            not isinstance(coords, (list, tuple))
+            or len(coords) < 2
+            or any(
+                isinstance(c, bool) or not isinstance(c, (int, float))
+                for c in coords[:2]
+            )
+        ):
+            raise PipelineError(f"{what}: malformed coordinates {coords!r}")
+        lon, lat = float(coords[0]), float(coords[1])
+        if not (math.isfinite(lon) and math.isfinite(lat)):
+            raise PipelineError(f"{what}: non-finite coordinates {coords!r}")
+        if not (-180.0 <= lon <= 180.0 and -90.0 <= lat <= 90.0):
+            raise PipelineError(
+                f"{what}: coordinates out of lon/lat range {coords!r}; "
+                "the reference must be WGS84 (EPSG:4326) [lon, lat]"
+            )
+        properties = feature.get("properties")
+        if not isinstance(properties, Mapping):
+            raise PipelineError(f"{what}: properties must be an object")
+        ogim_id = properties.get("ogim_id")
+        if isinstance(ogim_id, bool) or not isinstance(ogim_id, int):
+            raise PipelineError(
+                f"{what}: properties.ogim_id must be an int, got {ogim_id!r}"
+            )
+        ogim_ids.append(ogim_id)
+        country = properties.get("country")
+        if not isinstance(country, str) or not country:
+            raise PipelineError(
+                f"{what}: properties.country must be a non-empty string"
+            )
+        by_country[country] = by_country.get(country, 0) + 1
+        points.append((lat, lon))
+    if len(set(ogim_ids)) != len(ogim_ids):
+        raise PipelineError(
+            f"flare reference {flares_path}: duplicate ogim_id values; "
+            "the frozen extract must be deduplicated (see provenance)"
+        )
+
+    # Provenance cross-check: the committed provenance must describe
+    # exactly the bytes on disk, or the reference was swapped/corrupted.
+    try:
+        provenance_raw = provenance_path.read_bytes()
+        provenance = json.loads(provenance_raw.decode("utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise PipelineError(
+            f"cannot read flare provenance {provenance_path}: {exc}; "
+            "the frozen reference is unverifiable (failing closed)"
+        ) from exc
+    if not isinstance(provenance, Mapping):
+        raise PipelineError(f"flare provenance {provenance_path} is not an object")
+    sha256 = hashlib.sha256(raw).hexdigest()
+    recorded_sha = (provenance.get("output") or {}).get("sha256")
+    if recorded_sha != sha256:
+        raise PipelineError(
+            f"flare reference {flares_path.name} SHA-256 {sha256} != "
+            f"provenance-recorded {recorded_sha!r}; the frozen site "
+            "list changed without a new documented series version "
+            "(failing closed)"
+        )
+    recorded_count = (provenance.get("counts") or {}).get("features_total")
+    if recorded_count != len(points):
+        raise PipelineError(
+            f"flare reference has {len(points)} features but provenance "
+            f"records {recorded_count!r} (failing closed)"
+        )
+    source = provenance.get("source") or {}
+    if source.get("license") != "CC BY 4.0":
+        raise PipelineError(
+            f"flare provenance license is {source.get('license')!r}, "
+            "expected 'CC BY 4.0' (failing closed)"
+        )
+    for field_name in ("name", "version", "doi", "attribution"):
+        if not source.get(field_name):
+            raise PipelineError(
+                f"flare provenance source.{field_name} is missing; "
+                "attribution must travel with the mask (failing closed)"
+            )
+    meta = {
+        "reference_file": flares_path.name,
+        "reference_sha256": sha256,
+        "reference_size_bytes": len(raw),
+        "provenance_file": provenance_path.name,
+        "provenance_sha256": hashlib.sha256(provenance_raw).hexdigest(),
+        "site_count": len(points),
+        "sites_by_country": dict(sorted(by_country.items())),
+        "mask_definition": "constant all-years union of every site in "
+        "the extract (incl. neighbour-country sites inside the "
+        "expanded Syria bbox, so border contamination is masked; "
+        "they are not counted as Syrian sites)",
+        "source": {
+            "name": source.get("name"),
+            "version": source.get("version"),
+            "doi": source.get("doi"),
+            "license": source.get("license"),
+            "attribution": source.get("attribution"),
+            "upstream_flare_source": source.get("upstream_flare_source"),
+        },
+    }
+    return FlareReference(points=tuple(points), meta=meta)
+
+
+def build_flare_mask(grid: bm.RasterGrid, reference: FlareReference) -> FlareMask:
+    """Masked cells per sensitivity radius on the mosaicked grid.
+
+    Uses :func:`quality.flare_mask_cells` (windowed, exact haversine
+    membership, pixel-centre inclusive rule). Sites outside the grid
+    still mask edge cells within the radius.
+    """
+    cells_by_radius: dict[float, frozenset] = {}
+    for radius in FLARE_SENSITIVITY_RADII_KM:
+        try:
+            cells = quality_mod.flare_mask_cells(
+                grid.rows,
+                grid.cols,
+                grid.bbox.west,
+                grid.bbox.north,
+                grid.dx,
+                grid.dy,
+                reference.points,
+                radius_km=radius,
+            )
+        except ValueError as exc:
+            raise PipelineError(f"flare mask construction failed: {exc}") from exc
+        cells_by_radius[float(radius)] = frozenset(cells)
+    return FlareMask(
+        reference=reference,
+        radius_km=FLARE_RADIUS_KM,
+        primary_cells=cells_by_radius[FLARE_RADIUS_KM],
+        cells_by_radius=cells_by_radius,
+    )
+
+
 # ---------------------------------------------------------------------------
 # Fractional zonal weights (supersampled scanline rasterisation)
 # ---------------------------------------------------------------------------
@@ -1993,6 +2329,29 @@ class _Accumulator:
     # a border pixel split between governorates is never double-counted.
     radiance_values: list[tuple[float, float]] = field(default_factory=list)
     num_values: list[tuple[float, float]] = field(default_factory=list)
+    # Gas-flare masked share (primary radius): excluded from every
+    # numerator AND denominator above; tracked here so the masked
+    # area/SOL shares are reported, never silently dropped. Masked
+    # SOL counts QA-0 valid pixels only, like the headline SOL.
+    masked_area: float = 0.0
+    masked_valid_area: float = 0.0
+    masked_sol: float = 0.0
+    masked_weighted_pixels: float = 0.0
+
+
+@dataclass
+class _FlareBandAccumulator:
+    """One flare-radius band for sensitivity (see _aggregate_impl).
+
+    Band ``i`` holds cells first masked at sensitivity radius ``i``
+    (band ``len(radii)`` = never masked even at the widest radius).
+    Sensitivity totals at radius ``i`` are cumulative sums over
+    bands, so the cell loop stays O(1) per governorate weight.
+    """
+
+    area: float = 0.0
+    valid_area: float = 0.0  # QA 0, finite, non-negative
+    sol: float = 0.0
 
 
 def _weighted_quantile(
@@ -2026,6 +2385,7 @@ def aggregate(
     governorates: Sequence[MatchedGovernorate],
     config: PipelineConfig,
     period: str,
+    flare_mask: Optional[FlareMask] = None,
 ) -> list[dict[str, Any]]:
     """Governorate + national rows for one month (methodology section 3).
 
@@ -2034,9 +2394,63 @@ def aggregate(
     visible in ``*_observed`` fields so the gap is auditable, and
     ``status`` says why. Shares of national SOL are all-or-nothing via
     :func:`indicators.governorate_shares`.
+
+    With ``flare_mask`` given, primary-radius (5 km) masked cells are
+    excluded from numerator and denominator and rows say
+    ``flare_masked=true`` with the masked shares; without it rows say
+    ``flare_masked=false`` (library/diagnostic use only --
+    :func:`run_monthly` always builds and passes a verified mask).
     """
+    rows, _sensitivity = _aggregate_impl(
+        radiance, quality, num, weights, governorates, config, period,
+        flare_mask=flare_mask,
+    )
+    return rows
+
+
+def aggregate_with_flare_sensitivity(
+    radiance: bm.RasterGrid,
+    quality: bm.RasterGrid,
+    num: Optional[bm.RasterGrid],
+    weights: Mapping[tuple[int, int], Mapping[int, float]],
+    governorates: Sequence[MatchedGovernorate],
+    config: PipelineConfig,
+    period: str,
+    flare_mask: FlareMask,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Rows + per-radius flare sensitivity (national + governorates).
+
+    One sensitivity entry per radius in
+    ``FLARE_SENSITIVITY_RADII_KM`` {1.4, 2.5, 5, 10} km, each with
+    retained/masked area and SOL under that radius. The 5 km entry
+    reproduces the headline rows' denominator/SOL by construction.
+    """
+    return _aggregate_impl(
+        radiance, quality, num, weights, governorates, config, period,
+        flare_mask=flare_mask,
+    )
+
+
+def _aggregate_impl(
+    radiance: bm.RasterGrid,
+    quality: bm.RasterGrid,
+    num: Optional[bm.RasterGrid],
+    weights: Mapping[tuple[int, int], Mapping[int, float]],
+    governorates: Sequence[MatchedGovernorate],
+    config: PipelineConfig,
+    period: str,
+    flare_mask: Optional[FlareMask] = None,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     accumulators = [_Accumulator() for _ in governorates]
     national = _Accumulator()
+    # Flare sensitivity bands: per governorate + national, one
+    # accumulator per "first masked at radius i" band (last = never).
+    band_count = len(FLARE_SENSITIVITY_RADII_KM) + 1
+    gov_bands = [
+        [_FlareBandAccumulator() for _ in range(band_count)]
+        for _ in governorates
+    ]
+    national_bands = [_FlareBandAccumulator() for _ in range(band_count)]
     row_areas = [pixel_area_km2(radiance, r) for r in range(radiance.rows)]
 
     for (row, col), gov_weights in weights.items():
@@ -2058,9 +2472,44 @@ def aggregate(
             num_value = None
         area_per_pixel = row_areas[row]
         total_weight = sum(gov_weights.values())
+        # Flare band of this cell: first sensitivity radius masking
+        # it, or the last band when no radius does. Primary (5 km)
+        # masking is band <= index of FLARE_RADIUS_KM. Without a mask
+        # every cell is in the never-masked band.
+        if flare_mask is None:
+            flare_band = band_count - 1
+            primary_masked = False
+        else:
+            flare_band = band_count - 1
+            for band_index, radius in enumerate(FLARE_SENSITIVITY_RADII_KM):
+                if (row, col) in flare_mask.cells_by_radius[float(radius)]:
+                    flare_band = band_index
+                    break
+            primary_masked = (row, col) in flare_mask.primary_cells
+        valid = qa == 0 and value is not None and value >= 0
         for gov_index, weight in gov_weights.items():
             area = weight * area_per_pixel
+            if flare_mask is not None:
+                for band_acc in (
+                    gov_bands[gov_index][flare_band],
+                    national_bands[flare_band],
+                ):
+                    band_acc.area += area
+                    if valid:
+                        band_acc.valid_area += area
+                        band_acc.sol += area * value  # type: ignore[operator]
             for acc in (accumulators[gov_index], national):
+                if primary_masked:
+                    # Excluded from numerator AND denominator: no
+                    # total/valid area, no SOL, no QA shares, no lit
+                    # area, no quantiles. Only the masked-share
+                    # accounting below sees this pixel.
+                    acc.masked_area += area
+                    acc.masked_weighted_pixels += weight
+                    if valid:
+                        acc.masked_valid_area += area
+                        acc.masked_sol += area * value  # type: ignore[operator]
+                    continue
                 acc.total_area += area
                 acc.weighted_pixels += weight
                 if qa == 0 and value is not None and value >= 0:
@@ -2109,8 +2558,9 @@ def aggregate(
     ) -> dict[str, Any]:
         if acc.total_area <= 0:
             raise PipelineError(
-                f"{ref.name_en if ref else 'national'}: zero boundary "
-                "area on the raster grid; geometry/grid mismatch"
+                f"{ref.name_en if ref else 'national'}: zero "
+                "unmasked boundary area on the raster grid; "
+                "geometry/grid/flare-mask mismatch"
             )
         coverage = acc.valid_area / acc.total_area
         if coverage >= config.min_coverage_main:
@@ -2129,6 +2579,7 @@ def aggregate(
             "period": period,
             "product": config.product,
             "layer": config.layer,
+            "layer_role": layer_role(config.layer),
             "level": level,
             "iso3166_2": ref.iso3166_2 if ref else "SY",
             "pcode_legacy": ref.pcode_legacy if ref else None,
@@ -2177,17 +2628,42 @@ def aggregate(
             "weighted_pixel_count": acc.weighted_pixels,
             "valid_pixel_entries": acc.valid_pixel_entries,
             "share_of_national_sol": None,  # filled below
-            "flare_masked": False,
+            # True only when a verified flare mask was actually
+            # applied in this aggregation (run_monthly always does
+            # and fails if it excluded no governorate pixel).
+            "flare_masked": flare_mask is not None,
+            "flare_mask_radius_km": (
+                flare_mask.radius_km if flare_mask is not None else None
+            ),
+            # Masked shares are of the pre-mask total (retained +
+            # masked), so they read as "share removed by the mask";
+            # total_area_km2 itself is the post-mask denominator.
+            "flare_masked_area_km2": acc.masked_area,
+            "flare_masked_area_share": (
+                acc.masked_area / (acc.total_area + acc.masked_area)
+                if (acc.total_area + acc.masked_area) > 0 else None
+            ),
+            "flare_masked_valid_area_km2": acc.masked_valid_area,
+            "flare_masked_sol_observed": (
+                acc.masked_sol if acc.masked_valid_area > 0 else None
+            ),
+            "flare_masked_sol_share": (
+                acc.masked_sol / (acc.sol + acc.masked_sol)
+                if (acc.sol + acc.masked_sol) > 0 else None
+            ),
+            "flare_masked_weighted_pixel_count": acc.masked_weighted_pixels,
             # Methodology 4.3 headline needs BOTH >=90% area coverage
             # AND >=95% reference-lit coverage, on a flare-masked
-            # series. Neither exists yet, so no row is headline-
-            # eligible however good its area coverage looks; status
-            # "ok" means area-coverage-ok only.
+            # series. The flare mask now exists; the reference-lit
+            # gate does not, so no row is headline-eligible however
+            # good its area coverage looks; status "ok" means
+            # area-coverage-ok only.
             "headline_eligible": False,
-            "headline_blockers": [
-                "flare_mask_not_applied",
-                "reference_lit_coverage_not_evaluated",
-            ],
+            "headline_blockers": (
+                []
+                if flare_mask is not None
+                else ["flare_mask_not_applied"]
+            ) + ["reference_lit_coverage_not_evaluated"],
         }
         for threshold in config.lit_thresholds:
             token = ("%g" % threshold).replace(".", "_")
@@ -2208,13 +2684,16 @@ def aggregate(
     national_row = build_row(national, level="national", ref=None)
 
     if config.expected_total_area_km2 is not None:
+        # Sanity range is on the pre-mask governorate area (retained
+        # + flare-masked): the mask must not shrink Syria itself.
         low, high = config.expected_total_area_km2
-        if not low <= national.total_area <= high:
+        pre_mask_area = national.total_area + national.masked_area
+        if not low <= pre_mask_area <= high:
             raise PipelineError(
-                f"summed governorate area {national.total_area:,.0f} km2 "
-                f"is outside the sanity range [{low:,.0f}, {high:,.0f}] "
-                "km2; boundary geometry or grid is wrong -- refusing to "
-                "publish aggregates"
+                f"summed governorate area {pre_mask_area:,.0f} km2 "
+                f"(pre-flare-mask) is outside the sanity range "
+                f"[{low:,.0f}, {high:,.0f}] km2; boundary geometry or "
+                "grid is wrong -- refusing to publish aggregates"
             )
     shares = indicators.governorate_shares(
         {row["iso3166_2"]: row["sol"] for row in gov_rows}
@@ -2224,7 +2703,71 @@ def aggregate(
     national_row["share_of_national_sol"] = (
         1.0 if national_row["sol"] is not None else None
     )
-    return [national_row, *gov_rows]
+
+    # Sensitivity per radius from cumulative bands: retained bands
+    # are those first masked above the radius; masked bands are the
+    # rest. Same QA-0 valid definition and coverage withholding as
+    # the headline rows (sol/mean withheld below the low gate,
+    # *_observed always present for audit).
+    def sensitivity_entry(bands: list[_FlareBandAccumulator], radius_index: int):
+        retained = bands[radius_index + 1:]
+        masked = bands[: radius_index + 1]
+        total_area = sum(b.area for b in retained)
+        valid_area = sum(b.valid_area for b in retained)
+        sol = sum(b.sol for b in retained)
+        masked_area = sum(b.area for b in masked)
+        masked_valid_area = sum(b.valid_area for b in masked)
+        masked_sol = sum(b.sol for b in masked)
+        coverage = valid_area / total_area if total_area > 0 else None
+        publish = (
+            coverage is not None
+            and coverage >= config.min_coverage_low
+            and valid_area > 0
+        )
+        return {
+            "total_area_km2": total_area,
+            "valid_area_km2": valid_area,
+            "coverage_share": coverage,
+            "sol": sol if publish else None,
+            "sol_observed": sol if valid_area > 0 else None,
+            "mean_radiance": (
+                sol / valid_area if publish else None
+            ),
+            "mean_radiance_observed": (
+                sol / valid_area if valid_area > 0 else None
+            ),
+            "flare_masked_area_km2": masked_area,
+            "flare_masked_area_share": (
+                masked_area / (total_area + masked_area)
+                if (total_area + masked_area) > 0 else None
+            ),
+            "flare_masked_valid_area_km2": masked_valid_area,
+            "flare_masked_sol_observed": (
+                masked_sol if masked_valid_area > 0 else None
+            ),
+            "flare_masked_sol_share": (
+                masked_sol / (sol + masked_sol)
+                if (sol + masked_sol) > 0 else None
+            ),
+        }
+
+    sensitivity: list[dict[str, Any]] = []
+    if flare_mask is not None:
+        for radius_index, radius in enumerate(FLARE_SENSITIVITY_RADII_KM):
+            sensitivity.append({
+                "radius_km": float(radius),
+                "is_primary": float(radius) == flare_mask.radius_km,
+                "national": sensitivity_entry(national_bands, radius_index),
+                "governorates": [
+                    {
+                        "iso3166_2": gov.ref.iso3166_2,
+                        "name_en": gov.ref.name_en,
+                        **sensitivity_entry(gov_bands[i], radius_index),
+                    }
+                    for i, gov in enumerate(governorates)
+                ],
+            })
+    return [national_row, *gov_rows], sensitivity
 
 
 # ---------------------------------------------------------------------------
@@ -2242,7 +2785,14 @@ def _atomic_write_text(path: Path, text: str) -> None:
 def _csv_text(rows: Sequence[Mapping[str, Any]]) -> str:
     if not rows:
         raise PipelineError("no aggregate rows to write")
-    columns = list(rows[0].keys())
+    # Union of keys in first-seen order: series.csv spans months whose
+    # aggregate rows may come from older schema versions (backfill);
+    # a column present in any month must not crash or be dropped.
+    columns: list[str] = []
+    for row in rows:
+        for key in row:
+            if key not in columns:
+                columns.append(key)
     buffer = io.StringIO()
     writer = csv.DictWriter(buffer, fieldnames=columns, lineterminator="\n")
     writer.writeheader()
@@ -2371,7 +2921,12 @@ def _headline_fields(period: str, rows: Sequence[Mapping[str, Any]]) -> dict[str
             "index_mean": row.get("mean_radiance"),
             "coverage_share": row.get("coverage_share"),
             "share_of_national_sol": row.get("share_of_national_sol"),
-            "flare_masked": False,
+            # From the row itself: true only when the mask was
+            # actually applied to that row's aggregation.
+            "flare_masked": bool(row.get("flare_masked", False)),
+            "flare_mask_radius_km": row.get("flare_mask_radius_km"),
+            "flare_masked_area_share": row.get("flare_masked_area_share"),
+            "flare_masked_sol_share": row.get("flare_masked_sol_share"),
         }
 
     return {
@@ -2404,24 +2959,49 @@ def write_site_data(
     cities.json holds governorate label points (largest-ring centroids),
     explicitly not city measurements. No invented values: withheld
     headline values stay null.
+
+    Series identity and "latest" rules (backfill-safe, no mixing):
+
+    * site/data publishes the MAIN layer only; a sensitivity/other
+      layer document is refused here so it can never become the site
+      headline by accident (run_monthly skips site outputs for
+      non-main runs instead of calling this).
+    * The series is exactly one (product, layer) pair -- the current
+      run's. Monthly aggregates of any other product or layer on disk
+      (e.g. the NearNadir sensitivity series, or VNP46A3) are a
+      separate series and are excluded, never merged in.
+    * Within that series every month must agree on ``flare_masked``:
+      mixing flare-masked and unmasked months would bake the mask
+      change into the trend, so a mixed series fails loudly and the
+      unmasked months must be re-ingested first (e.g. re-run
+      2026-10 masked before adding 2026-11).
+    * latest.json / governorates.geojson / cities.json always come
+      from the maximum period present in that series (prior months
+      plus the current run), NOT from the run's own period: ingesting
+      an older month (backfill) must never move the site backwards.
+      validate_outputs.py enforces the same rule on the written files.
     """
-    site_dir.mkdir(parents=True, exist_ok=True)
-    rows = list(aggregates_doc["rows"])
-    by_iso = {r["iso3166_2"]: r for r in rows}
-    latest = {
-        **dict(aggregates_doc),
-        **_headline_fields(aggregates_doc["period"], rows),
-        "generated_at": generated_at,
-        "note": "Latest monthly aggregates; flare_masked=false, see "
-        "provenance. Null headline values are withheld by coverage "
-        "gates, never zeros.",
-    }
-    _atomic_write_text(site_dir / "latest.json",
-                       json.dumps(latest, ensure_ascii=False, indent=2) + "\n")
-    # Series: every monthly aggregate file present, current included.
-    series_rows: list[dict[str, Any]] = []
-    monthly_dir = out_dir / "monthly"
+    run_period = aggregates_doc.get("period")
+    product = aggregates_doc.get("product")
+    layer = aggregates_doc.get("layer")
+    if not (isinstance(run_period, str) and _PERIOD_RE.match(run_period)):
+        raise PipelineError(
+            f"aggregates period must be YYYY-MM, got {run_period!r}"
+        )
+    if layer != MAIN_LAYER:
+        raise PipelineError(
+            f"site/data publishes the main layer {MAIN_LAYER} only; "
+            f"refusing to write it from {layer!r} "
+            f"({layer_role(str(layer))} layer, a separate series that "
+            "must never replace or mix into the main series)"
+        )
+    if not product:
+        raise PipelineError("aggregates document has no product")
+    # Load every monthly aggregate present (current run included).
+    # An unreadable prior month fails loudly: silently dropping it
+    # would rewrite published history.
     docs: dict[tuple[str, str, str], Mapping[str, Any]] = {}
+    monthly_dir = out_dir / "monthly"
     if monthly_dir.is_dir():
         for f in sorted(monthly_dir.glob("*_governorates.json")):
             try:
@@ -2437,15 +3017,71 @@ def write_site_data(
                     f"prior monthly aggregate {f.name} has no rows; "
                     "refusing to silently drop it from the series"
                 )
-            docs[(doc.get("period"), doc.get("product"), doc.get("layer"))] = doc
-    docs[(aggregates_doc["period"], aggregates_doc["product"],
-          aggregates_doc["layer"])] = aggregates_doc
-    for key in sorted(docs, key=lambda k: (str(k[0]), str(k[1]), str(k[2]))):
-        doc = docs[key]
+            docs[(doc.get("period"), doc.get("product"),
+                  doc.get("layer"))] = doc
+    docs[(run_period, product, layer)] = aggregates_doc
+    # One series only: this run's (product, layer). Other products /
+    # layers on disk are separate series, excluded -- never mixed.
+    series_docs = {
+        period: doc
+        for (period, doc_product, doc_layer), doc in docs.items()
+        if doc_product == product and doc_layer == layer
+    }
+    for period in series_docs:
+        if not (isinstance(period, str) and _PERIOD_RE.match(period)):
+            raise PipelineError(
+                f"monthly aggregate in series {product}/{layer} has "
+                f"invalid period {period!r}; refusing to guess its "
+                "place in the series"
+            )
+    flare_flags = {
+        period: bool(doc.get("flare_masked", False))
+        for period, doc in series_docs.items()
+    }
+    if len(set(flare_flags.values())) > 1:
+        raise PipelineError(
+            f"series {product}/{layer} mixes flare-masked and "
+            f"unmasked months {sorted(flare_flags.items())}; refusing "
+            "to publish a series whose trend would include the mask "
+            "change itself -- re-ingest the unmasked month(s) with "
+            "the flare mask first, then re-run"
+        )
+    # "Latest" is the maximum processed period in the series, not the
+    # run's period: a backfill of an older month must not move
+    # latest.json/geojson/cities backwards.
+    latest_period = max(series_docs)
+    latest_doc = series_docs[latest_period]
+    rows = list(latest_doc["rows"])
+    by_iso = {r["iso3166_2"]: r for r in rows}
+    site_dir.mkdir(parents=True, exist_ok=True)
+    latest = {
+        **dict(latest_doc),
+        **_headline_fields(latest_period, rows),
+        "layer_role": layer_role(layer),
+        "latest_period": latest_period,
+        "run_period": run_period,
+        "generated_at": generated_at,
+        "note": "Latest monthly aggregates of the main series "
+        f"({product} / {layer}); latest_period is the maximum "
+        "processed period in that series, so backfilling an older "
+        "month never moves this file backwards. Sensitivity/other "
+        "layers are separate series and are never mixed in. "
+        f"flare_masked={str(bool(latest_doc.get('flare_masked', False))).lower()} "
+        "(5 km OGIM union mask when true; see provenance and the "
+        "flare_mask block). Null headline values "
+        "are withheld by coverage gates, never zeros.",
+    }
+    _atomic_write_text(site_dir / "latest.json",
+                       json.dumps(latest, ensure_ascii=False, indent=2) + "\n")
+    series_rows: list[dict[str, Any]] = []
+    for period in sorted(series_docs):
+        doc = series_docs[period]
         for r in doc["rows"]:
             series_rows.append({"period": doc["period"],
                                 "product": doc["product"],
-                                "layer": doc["layer"], **r})
+                                "layer": doc["layer"],
+                                "layer_role": layer_role(doc["layer"]),
+                                **r})
     _atomic_write_text(site_dir / "series.csv", _csv_text(series_rows))
     features = []
     cities = []
@@ -2458,12 +3094,18 @@ def write_site_data(
                 "iso3166_2": gov.ref.iso3166_2,
                 "pcode_legacy": gov.ref.pcode_legacy,
                 "name_ar": gov.ref.name_ar, "name_en": gov.ref.name_en,
-                "period": aggregates_doc["period"],
+                "period": latest_period, "product": product,
+                "layer": layer, "layer_role": layer_role(layer),
                 "status": row.get("status"), "sol": row.get("sol"),
                 "mean_radiance": row.get("mean_radiance"),
                 "coverage_share": row.get("coverage_share"),
                 "share_of_national_sol": row.get("share_of_national_sol"),
-                "flare_masked": False,
+                "flare_masked": bool(row.get("flare_masked", False)),
+                "flare_mask_radius_km": row.get("flare_mask_radius_km"),
+                "flare_masked_area_share": row.get(
+                    "flare_masked_area_share"),
+                "flare_masked_sol_share": row.get(
+                    "flare_masked_sol_share"),
             },
             "geometry": geometry,
         })
@@ -2476,21 +3118,52 @@ def write_site_data(
             "lon": round(lon, 5) if lon is not None else None,
             "lat": round(lat, 5) if lat is not None else None,
             "point_type": "governorate_label_point_centroid",
-            "period": aggregates_doc["period"],
+            "period": latest_period,
             "sol": row.get("sol"), "status": row.get("status"),
         })
     _atomic_write_text(site_dir / "governorates.geojson", json.dumps({
         "type": "FeatureCollection", "generated_at": generated_at,
+        "period": latest_period, "product": product, "layer": layer,
+        "layer_role": layer_role(layer),
         "attribution": "Boundaries: UN OCHA / UNCS via HDX (CC BY-IGO); "
         "coordinates rounded to 5 decimals for display.",
         "features": features}, ensure_ascii=False) + "\n")
     _atomic_write_text(site_dir / "cities.json", json.dumps({
-        "generated_at": generated_at, "period": aggregates_doc["period"],
+        "generated_at": generated_at, "period": latest_period,
+        "product": product, "layer": layer,
+        "layer_role": layer_role(layer),
         "note": "Governorate label points (largest-ring centroids) for "
         "map labelling; not city locations or city measurements.",
         "cities": cities}, ensure_ascii=False, indent=2) + "\n")
     return {name: str(site_dir / name) for name in
             ("latest.json", "series.csv", "governorates.geojson", "cities.json")}
+
+
+def _site_outputs_for_run(
+    config: PipelineConfig,
+    aggregates_doc: Mapping[str, Any],
+    governorates: Sequence[MatchedGovernorate],
+    generated_at: str,
+) -> tuple[dict[str, str], Optional[str]]:
+    """Site outputs for one run, or a skip reason for non-main layers.
+
+    A sensitivity/other-layer run still writes its own aggregates and
+    provenance (a separate series on disk), but must never replace
+    site/data, which publishes the main layer only.
+    """
+    if config.site_data_dir is None:
+        return {}, None
+    if config.layer != MAIN_LAYER:
+        return {}, (
+            f"site/data not written: {config.layer} is the "
+            f"{layer_role(config.layer)} layer; site/data publishes "
+            f"the main layer {MAIN_LAYER} only, and series are never "
+            "mixed"
+        )
+    return write_site_data(
+        config.site_data_dir, out_dir=config.out_dir,
+        aggregates_doc=aggregates_doc, governorates=governorates,
+        generated_at=generated_at), None
 
 
 # ---------------------------------------------------------------------------
@@ -2536,6 +3209,12 @@ def run_monthly(
     warnings: list[str] = []
 
     refs, refs_meta = load_governorate_refs(config.governorates_path)
+    # Frozen flare reference, verified fail-closed before any network
+    # call or download: a missing/corrupt/swapped site list stops the
+    # run here instead of yielding an unmasked series.
+    flare_reference = load_flare_reference(
+        config.flares_path, config.flares_provenance_path
+    )
 
     # 1. Discovery (keyless CMR metadata, or a pre-produced report).
     if config.discovery_path is not None:
@@ -2702,9 +3381,34 @@ def run_monthly(
             "subpixels claimed by more than one governorate; earliest "
             "in reference order won, national total not double-counted"
         )
-    rows = aggregate(
-        radiance, quality, num, weights, governorates, config, period
+    flare_mask = build_flare_mask(radiance, flare_reference)
+    rows, flare_sensitivity = aggregate_with_flare_sensitivity(
+        radiance, quality, num, weights, governorates, config, period,
+        flare_mask=flare_mask,
     )
+    if rows[0]["flare_masked_weighted_pixel_count"] <= 0:
+        # With 157 frozen sites over Syria this can only mean the
+        # grid/reference are wrong. Never label such a run
+        # flare_masked=true: it excluded nothing.
+        raise PipelineError(
+            "flare mask excluded no governorate pixel "
+            f"({len(flare_mask.primary_cells)} masked cells in grid, "
+            f"{flare_reference.meta['site_count']} sites); refusing "
+            "to label the run flare-masked -- check grid/reference"
+        )
+    primary_sensitivity = next(
+        entry for entry in flare_sensitivity if entry["is_primary"]
+    )
+    flare_summary = {
+        **flare_mask.summary(),
+        "primary_national": {
+            **primary_sensitivity["national"],
+            "masked_weighted_pixel_count": rows[0][
+                "flare_masked_weighted_pixel_count"
+            ],
+        },
+        "sensitivity": flare_sensitivity,
+    }
 
     # 6. Outputs (small aggregates only) + provenance + run manifest.
     generated_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -2726,6 +3430,12 @@ def run_monthly(
             config.allow_assumed_layer_metadata
         ),
         "governorates_reference_sha256": refs_meta["reference_sha256"],
+        "flare_reference_sha256": flare_reference.meta["reference_sha256"],
+        "flare_provenance_sha256": flare_reference.meta[
+            "provenance_sha256"
+        ],
+        "flare_radius_km": FLARE_RADIUS_KM,
+        "flare_sensitivity_radii_km": list(FLARE_SENSITIVITY_RADII_KM),
         "pipeline_version": PIPELINE_VERSION,
         "pipeline_code_sha256": _code_sha256(),
     }
@@ -2736,30 +3446,43 @@ def run_monthly(
         except (OSError, json.JSONDecodeError):
             existing = {}
         if existing.get("input_fingerprint") == input_fingerprint:
-            site_outputs = {}
-            if config.site_data_dir is not None:
-                site_outputs = write_site_data(
-                    config.site_data_dir, out_dir=config.out_dir,
-                    aggregates_doc={"period": period, "product": config.product,
-                                    "layer": config.layer, "rows": rows,
-                                    "flare_masked": False},
-                    governorates=governorates, generated_at=generated_at)
-            return {
+            site_outputs, site_note = _site_outputs_for_run(
+                config,
+                {"period": period, "product": config.product,
+                 "layer": config.layer,
+                 "layer_role": layer_role(config.layer), "rows": rows,
+                 "flare_masked": True, "flare_mask": flare_summary},
+                governorates, generated_at)
+            summary = {
                 "status": "unchanged",
                 "period": period,
                 "product": config.product,
                 "layer": config.layer,
+                "layer_role": layer_role(config.layer),
                 "outputs": {k: str(v) for k, v in paths.items()},
                 "site_outputs": site_outputs,
                 "warnings": warnings,
                 "note": "identical inputs already ingested; outputs "
                 "left untouched so the run commits nothing",
             }
+            if site_note:
+                summary["site_data_note"] = site_note
+            return summary
 
     method = {
         "layer": config.layer,
-        "layer_status": "candidate main layer (docs/methodology.md 2.3); "
-        "AllAngle sensitivity is a separate run, never mixed in",
+        "layer_role": layer_role(config.layer),
+        "main_layer": MAIN_LAYER,
+        "sensitivity_layer": SENSITIVITY_LAYER,
+        "layer_status": layer_status(config.layer),
+        "series_identity": {
+            "product": config.product,
+            "layer": config.layer,
+            "rule": "one series = one (product, layer) pair; main and "
+            "sensitivity layers and different products are separate "
+            "series, never mixed, and radiance levels across layers "
+            "are not directly comparable",
+        },
         "quality_rule": "QA 0 only for headline values; QA 1 only in "
         "*_incl_qa1_sensitivity; QA 2 (gap-filled) excluded everywhere; "
         "negative/fill radiance treated as missing and counted",
@@ -2780,10 +3503,18 @@ def run_monthly(
             "reference_lit_mask_gate": "not applied: no frozen reference "
             "lit mask exists yet (docs/methodology.md 4.3)",
         },
-        "flare_masked": False,
-        "flare_note": "gas-flare masking is NOT applied (no frozen "
-        "GGFR/GFMR mask yet); eastern governorates include flare "
-        "radiance. Do not publish as the final headline series.",
+        "flare_masked": True,
+        "flare_note": "gas-flare masking applied: pixels whose "
+        "centres lie within 5 km of any of the "
+        f"{flare_reference.meta['site_count']} frozen OGIM sites "
+        "(constant all-years union mask, CC BY 4.0) are excluded "
+        "from numerator and denominator; masked area/SOL shares are "
+        "in every row and sensitivity at {1.4, 2.5, 5, 10} km is in "
+        "flare_mask.sensitivity. The mask reduces flare "
+        "contamination, it does not eliminate it (halo beyond 5 km, "
+        "missed small/intermittent flares); headline eligibility "
+        "still also needs the reference-lit coverage gate.",
+        "flare_mask": flare_summary,
         "land_only": "denominators are governorate polygon area; sea "
         "pixels outside the polygons never enter any aggregate",
     }
@@ -2794,6 +3525,7 @@ def run_monthly(
         "product": config.product,
         "platform": cmr.PRODUCTS[config.product].platform,
         "layer": config.layer,
+        "layer_role": layer_role(config.layer),
         "generated_at": generated_at,
         "pipeline_version": PIPELINE_VERSION,
         "pipeline_code_sha256": input_fingerprint["pipeline_code_sha256"],
@@ -2842,8 +3574,10 @@ def run_monthly(
         "period": period,
         "product": config.product,
         "layer": config.layer,
+        "layer_role": layer_role(config.layer),
         "generated_at": generated_at,
-        "flare_masked": False,
+        "flare_masked": True,
+        "flare_mask": flare_summary,
         **_headline_fields(period, rows),
         "method_summary": method["sol_definition"],
         "provenance_file": paths["provenance"].name,
@@ -2864,6 +3598,7 @@ def run_monthly(
         "period": period,
         "product": config.product,
         "layer": config.layer,
+        "layer_role": layer_role(config.layer),
         "generated_at": generated_at,
         "input_fingerprint": input_fingerprint,
         "files": [
@@ -2888,12 +3623,8 @@ def run_monthly(
         "file including this one. Raw granules are fingerprinted here "
         "and deleted by the caller; they are never committed.",
     }
-    site_outputs = {}
-    if config.site_data_dir is not None:
-        site_outputs = write_site_data(
-            config.site_data_dir, out_dir=config.out_dir,
-            aggregates_doc=aggregates_doc, governorates=governorates,
-            generated_at=generated_at)
+    site_outputs, site_note = _site_outputs_for_run(
+        config, aggregates_doc, governorates, generated_at)
     _atomic_write_text(
         paths["manifest"],
         json.dumps(run_manifest, ensure_ascii=False, indent=2) + "\n",
@@ -2902,18 +3633,30 @@ def run_monthly(
     status_counts: dict[str, int] = {}
     for row in rows:
         status_counts[row["status"]] = status_counts.get(row["status"], 0) + 1
-    return {
+    summary = {
         "status": "completed",
         "period": period,
         "product": config.product,
         "layer": config.layer,
+        "layer_role": layer_role(config.layer),
         "outputs": {k: str(v) for k, v in paths.items()},
         "site_outputs": site_outputs,
         "row_status_counts": status_counts,
+        "flare_masked": True,
+        "flare_mask_radius_km": FLARE_RADIUS_KM,
+        "national_flare_masked_area_share": rows[0][
+            "flare_masked_area_share"
+        ],
+        "national_flare_masked_sol_share": rows[0][
+            "flare_masked_sol_share"
+        ],
         "national_coverage_share": rows[0]["coverage_share"],
         "national_status": rows[0]["status"],
         "warnings": warnings,
     }
+    if site_note:
+        summary["site_data_note"] = site_note
+    return summary
 
 
 # ---------------------------------------------------------------------------
@@ -2944,7 +3687,16 @@ def build_parser() -> argparse.ArgumentParser:
         choices=sorted(cmr.PRODUCTS),
         help=f"Black Marble product (default {DEFAULT_PRODUCT})",
     )
-    monthly.add_argument("--layer", default=DEFAULT_LAYER)
+    monthly.add_argument(
+        "--layer",
+        default=DEFAULT_LAYER,
+        choices=sorted(bm.RADIANCE_LAYERS),
+        help=f"composite radiance layer (default {MAIN_LAYER}, the "
+        f"main layer; {SENSITIVITY_LAYER} is the sensitivity layer). "
+        "Each (product, layer) pair is a separate series, never "
+        "mixed; non-main runs write aggregates/provenance but do not "
+        "replace site/data",
+    )
     monthly.add_argument(
         "--tiles",
         default=",".join(DEFAULT_TILES),
@@ -2965,6 +3717,19 @@ def build_parser() -> argparse.ArgumentParser:
         "--governorates",
         type=Path,
         default=Path("data/reference/governorates.json"),
+    )
+    monthly.add_argument(
+        "--flares", type=Path, default=DEFAULT_FLARES_PATH,
+        help="frozen gas-flare reference GeoJSON (default "
+        "data/reference/flares_syria.geojson, OGIM CC BY 4.0); "
+        "verified fail-closed with its provenance file -- there is "
+        "no switch to skip flare masking",
+    )
+    monthly.add_argument(
+        "--flares-provenance", type=Path, default=None,
+        help="flare provenance JSON (default: sibling "
+        "<flares>.provenance.json); its SHA-256/count/license must "
+        "match the GeoJSON exactly",
     )
     monthly.add_argument(
         "--boundaries-file",
@@ -3049,6 +3814,8 @@ def main(
             raw_dir=args.raw_dir,
             out_dir=args.out_dir,
             governorates_path=args.governorates,
+            flares_path=args.flares,
+            flares_provenance_path=args.flares_provenance,
             boundaries_file=args.boundaries_file,
             hdx_dataset=args.hdx_dataset,
             lookback_months=args.lookback_months,

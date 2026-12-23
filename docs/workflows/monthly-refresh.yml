@@ -57,6 +57,14 @@ name: monthly-refresh
           - VJ146A3
           - VNP46A3
         default: VJ146A3
+      layer:
+        description: "Composite layer: AllAngle = main series (site/data); NearNadir = sensitivity series only (aggregates/provenance, never mixed into main, does not replace site/data)"
+        required: false
+        type: choice
+        options:
+          - AllAngle_Composite_Snow_Free
+          - NearNadir_Composite_Snow_Free
+        default: AllAngle_Composite_Snow_Free
       allow_shrink:
         description: "Override the shrink guard (requires override_reason)"
         required: false
@@ -205,6 +213,7 @@ jobs:
           EARTHDATA_TOKEN: ${{ secrets.EARTHDATA_TOKEN }}
           INPUT_PERIOD: ${{ inputs.period }}
           INPUT_PRODUCT: ${{ inputs.product }}
+          INPUT_LAYER: ${{ inputs.layer }}
         run: |
           if [ -z "$EARTHDATA_TOKEN" ]; then
             echo "::error::EARTHDATA_TOKEN secret is not set (see docs/runbook.md). Failing loudly; no unauthenticated fallback."
@@ -213,6 +222,7 @@ jobs:
           mkdir -p "$RAW_DIR"
           python3 src/pipeline.py monthly \
             --product "$INPUT_PRODUCT" \
+            --layer "$INPUT_LAYER" \
             --discovery work/discovery/discovery.json \
             --raw-dir "$RAW_DIR" \
             --out-dir "$AGGREGATES_DIR" \

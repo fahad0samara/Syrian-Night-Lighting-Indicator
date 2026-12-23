@@ -1,0 +1,106 @@
+{
+ "dataset": "Syria gas-flare sites extract for night-lighting flare masking",
+ "source": {
+  "name": "Oil and Gas Infrastructure Mapping (OGIM) database",
+  "version": "3.1",
+  "creators": [
+   "O'Brien, Madeleine",
+   "Omara, Mark",
+   "Himmelberger, Anthony",
+   "Weatherby, Kaiya",
+   "Gautam, Ritesh"
+  ],
+  "publisher": "Environmental Defense Fund and MethaneSAT, LLC",
+  "publication_date": "2026-11-24",
+  "doi": "10.5281/zenodo.24505991",
+  "record_url": "https://zenodo.org/records/24505991",
+  "license": "CC BY 4.0",
+  "license_verification": "Zenodo API GET https://zenodo.org/api/records/24505991 returned metadata.license.id='cc-by-4.0' when checked 2026-12-23.",
+  "attribution": "Oil and Gas Infrastructure Mapping (OGIM) database, version 3.1, Environmental Defense Fund and MethaneSAT, LLC (24 November 2026), https://doi.org/10.5281/zenodo.24505991, licensed under CC BY 4.0. Syria extract filtered by this project; see provenance file for the exact query and checksums.",
+  "file": "OGIM_v3.1.gpkg",
+  "file_size_bytes": 3794464768,
+  "file_md5_publisher": "478d2f29a562cff35c3a477ff36d679b",
+  "file_md5_verified_after_download": "478d2f29a562cff35c3a477ff36d679b",
+  "table": "Natural_Gas_Flaring_Detections",
+  "table_rows_global": 27364,
+  "geometry": "POINT, EPSG:4326 (gpkg_geometry_columns); parsed WKB point equals LONGITUDE/LATITUDE columns exactly for every extracted row (max abs diff 0.0 degrees)",
+  "upstream_flare_source": "OGIM Data_Catalog SRC_ID=301 'GLOBAL GAS FLARING DATA' (World Bank GGFR global flaring data, VIIRS observations by Earth Observation Group, Colorado School of Mines), years 2012-2025, catalog LASTVISIT 2026-09-16; every extracted row has SRC_REF_ID=301 and SRC_DATE=2026-09-14."
+ },
+ "extraction": {
+  "extracted_at_utc": "2026-12-23T18:03:01Z",
+  "method": "one-off manual extraction (not part of monthly pipeline); source GeoPackage read as SQLite, read-only; no coordinates altered, rounded or invented",
+  "operational_syria_bbox": {
+   "west": 35.7,
+   "south": 32.3,
+   "east": 42.4,
+   "north": 37.3,
+   "source": "src/black_marble.py SYRIA_BBOX"
+  },
+  "bbox_expansion_km": 10,
+  "bbox_expansion_formula": "dlat=10/110.574 deg; dlon=10/(111.320*cos(37.4deg)) deg",
+  "expanded_bbox": {
+   "west": 35.586921621056575,
+   "south": 32.209562826704285,
+   "east": 42.513078378943426,
+   "north": 37.39043717329571
+  },
+  "sql": "SELECT * FROM Natural_Gas_Flaring_Detections WHERE COUNTRY='SYRIA' OR (LONGITUDE BETWEEN {expanded_bbox bound} AND {expanded_bbox bound} AND LATITUDE BETWEEN {expanded_bbox bound} AND {expanded_bbox bound}) ORDER BY OGIM_ID",
+  "inclusion_rule": "COUNTRY='SYRIA' (all such sites, wherever they fall) UNION any-country sites inside the Syria bbox expanded by 10 km (the largest sensitivity radius, so a border flare that can contaminate Syrian pixels is masked). Each feature carries country, inclusion_basis and in_expanded_syria_bbox so the subsets stay machine-separable.",
+  "deduplication": "checked, none needed: no duplicate OGIM_ID and no duplicate coordinates at 5 decimal places; 0 rows removed",
+  "field_mapping": {
+   "ogim_id": "OGIM_ID",
+   "name": "FAC_NAME ('N/A' -> null)",
+   "country": "COUNTRY",
+   "fac_type": "FAC_TYPE ('N/A' -> null)",
+   "coordinates": "[LONGITUDE, LATITUDE] == geom point",
+   "mmcf_by_year": "MMCF_2012..MMCF_2025 verbatim (million cubic feet flared per year as published; 0.0 kept)",
+   "years_active": "years with MMCF > 0"
+  }
+ },
+ "counts": {
+  "features_total": 157,
+  "by_country": {
+   "SYRIA": 147,
+   "TURKEY": 3,
+   "IRAQ": 6,
+   "JORDAN": 1
+  },
+  "country_syria_inside_expanded_bbox": 146,
+  "country_syria_outside_expanded_bbox": 1,
+  "neighbor_country_inside_expanded_bbox": 10,
+  "sites_with_no_positive_mmcf_year": [
+   154118,
+   166854,
+   166869
+  ],
+  "active_sites_by_year_all_features": {
+   "2012": 87,
+   "2013": 67,
+   "2014": 54,
+   "2015": 63,
+   "2016": 66,
+   "2017": 87,
+   "2018": 94,
+   "2019": 102,
+   "2020": 105,
+   "2021": 114,
+   "2022": 111,
+   "2023": 112,
+   "2024": 115,
+   "2025": 109
+  }
+ },
+ "conflicts_and_caveats": [
+  "OGIM_ID 166871 'AL HOL' is attributed COUNTRY='SYRIA' but sits at lon 42.9191751, east of the expanded Syria bbox (other AL HOL sites are near lon 41.27). Kept and flagged in_expanded_syria_bbox=false; it cannot mask any Syria-bbox pixel at radii <= 10 km, so keeping it is audit-complete and harmless. Do not count it as a flare inside Syria.",
+  "10 neighbor-country sites (IRAQ 6, TURKEY 3, JORDAN 1) lie inside the expanded bbox; 6 of them are inside the operational bbox itself (border areas the bbox over-covers). They are included only so border contamination is masked, not as Syrian sites.",
+  "3 SYRIA sites have MMCF=0.0 in every year 2012-2025 (OGIM_ID 154118, 166854, 166869); kept in the constant all-years union mask, with years_active=[] so an annual mask can exclude them.",
+  "VIIRS thermal detections can miss small/intermittent flares and can include other industrial heat sources; the mask reduces flare contamination, it does not eliminate it. Always report the masked share.",
+  "Constant union mask (all sites, all years) is the primary series choice; mmcf_by_year/years_active support an annual-mask sensitivity. Refresh only on a new OGIM release, as a new documented series version."
+ ],
+ "output": {
+  "file": "data/reference/flares_syria.geojson",
+  "format": "GeoJSON FeatureCollection of Point features, [lon, lat]",
+  "sha256": "cc89d8f827bf5422fb3c499994401b85381ce902762db2f6edb6097eaf04a09b",
+  "size_bytes": 148931
+ }
+}

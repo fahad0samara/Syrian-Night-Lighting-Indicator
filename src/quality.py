@@ -59,6 +59,7 @@ __all__ = [
     "is_high_quality_daily",
     "haversine_km",
     "build_flare_mask",
+    "flare_mask_cells",
     "apply_mask",
     "masked_share",
     "flare_mask_sensitivity",
@@ -508,9 +509,9 @@ def build_flare_mask(
     Pass ``allow_empty_flare_points=True`` only for a scope verified to
     contain no flare sites.
 
-    Note: this is O(pixels x flares).  For full rasters, pre-filter flare
-    points to the tile/governorate bounding box (plus radius) first, or
-    build the mask once per grid with a spatial index in the caller.
+    Note: this is O(pixels x flares).  For a regular lat/lon raster use
+    :func:`flare_mask_cells`, which windows each flare and is
+    O(flares x window) with identical centre/inclusive-boundary semantics.
     """
     if not _is_finite_number(radius_km) or float(radius_km) < 0:
         raise ValueError(f"radius_km must be finite and >= 0, got {radius_km!r}")
@@ -528,6 +529,121 @@ def build_flare_mask(
             any(haversine_km(lat, lon, f_lat, f_lon) <= radius_km for f_lat, f_lon in flare_points)
         )
     return mask
+
+
+def flare_mask_cells(
+    rows: int,
+    cols: int,
+    bbox_west: float,
+    bbox_north: float,
+    dx: float,
+    dy: float,
+    flare_points: Sequence[tuple[float, float]],
+    *,
+    radius_km: float = FLARE_RADIUS_PRIMARY_KM,
+    allow_empty_flare_points: bool = False,
+) -> set[tuple[int, int]]:
+    """Set of ``(row, col)`` cells whose centres lie within ``radius_km``
+    of a flare point, on a regular north-up lat/lon grid.
+
+    The grid is ``rows`` x ``cols`` cells of ``dx`` degrees longitude by
+    ``dy`` degrees latitude, with its north-west corner at
+    (``bbox_north``, ``bbox_west``); cell ``(row, col)`` has centre
+    ``lat = bbox_north - (row + 0.5) * dy``,
+    ``lon = bbox_west + (col + 0.5) * dx``.
+
+    Semantics are identical to :func:`build_flare_mask` over those cell
+    centres -- pixel-centre distance, inclusive boundary
+    (``<= radius_km``), and fail-closed refusal of an empty
+    ``flare_points`` unless ``allow_empty_flare_points=True`` -- but each
+    flare only visits the row/column window its radius can reach, so the
+    cost is O(flares x window) instead of O(pixels x flares).  The window
+    is the exact spherical bounding box of the radius circle (padded by a
+    hair against floating-point edge loss); membership is always decided
+    by :func:`haversine_km` on the cell centre, never by the window
+    approximation.  Flares outside the grid still mask edge cells within
+    the radius, and windows wrap across the antimeridian.
+
+    The whole grid must lie inside valid lat/lon range (south edge
+    ``>= -90``, east edge ``<= 180``); a grid spilling past a pole or the
+    antimeridian is a caller bug and raises rather than silently
+    clipping.  Masked cells must be excluded from numerator **and**
+    denominator of any aggregate, with the masked share reported -- see
+    :func:`masked_share`.
+    """
+    for name, value in (("rows", rows), ("cols", cols)):
+        if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+            raise ValueError(f"{name} must be a non-negative int, got {value!r}")
+    _validate_lat_lon(bbox_north, bbox_west)
+    for name, value in (("dx", dx), ("dy", dy)):
+        if not _is_finite_number(value) or float(value) <= 0:
+            raise ValueError(f"{name} must be finite and > 0, got {value!r}")
+    if bbox_west + cols * dx > 180.0 + 1e-9:
+        raise ValueError(
+            f"grid east edge {bbox_west + cols * dx!r} exceeds longitude 180"
+        )
+    if bbox_north - rows * dy < -90.0 - 1e-9:
+        raise ValueError(
+            f"grid south edge {bbox_north - rows * dy!r} exceeds latitude -90"
+        )
+    if not _is_finite_number(radius_km) or float(radius_km) < 0:
+        raise ValueError(f"radius_km must be finite and >= 0, got {radius_km!r}")
+    if not flare_points and not allow_empty_flare_points:
+        raise ValueError(
+            "flare_points is empty; refusing to build an unmasked flare mask "
+            "(pass allow_empty_flare_points=True only for a verified flare-free scope)"
+        )
+    for lat, lon in flare_points:
+        _validate_lat_lon(lat, lon)
+
+    masked: set[tuple[int, int]] = set()
+    if rows == 0 or cols == 0 or not flare_points:
+        return masked
+    radius = float(radius_km)
+    if radius >= math.pi * _EARTH_RADIUS_KM:
+        # The circle covers the whole sphere; every centre qualifies.
+        return {(row, col) for row in range(rows) for col in range(cols)}
+
+    delta_rad = radius / _EARTH_RADIUS_KM
+    delta_lat = math.degrees(delta_rad)
+    # Padding only widens the candidate window; haversine decides.
+    pad = 1e-9
+    for f_lat, f_lon in flare_points:
+        lat_min = max(-90.0, f_lat - delta_lat - pad)
+        lat_max = min(90.0, f_lat + delta_lat + pad)
+        # Centre lat = north - (row + 0.5) * dy must lie in [lat_min, lat_max].
+        row_lo = max(0, math.ceil((bbox_north - lat_max) / dy - 0.5 - pad))
+        row_hi = min(rows - 1, math.floor((bbox_north - lat_min) / dy - 0.5 + pad))
+        if row_lo > row_hi:
+            continue
+        if f_lat - delta_lat <= -90.0 or f_lat + delta_lat >= 90.0:
+            delta_lon = 180.0  # circle reaches a pole: every longitude
+        else:
+            # Exact spherical bound: max longitude offset on the circle.
+            ratio = math.sin(delta_rad) / math.cos(math.radians(f_lat))
+            delta_lon = math.degrees(math.asin(min(1.0, ratio))) + pad
+        # The same longitude interval shifted by +-360 lets a flare just
+        # across the antimeridian mask edge cells of this grid.
+        for shift in (-360.0, 0.0, 360.0):
+            lon_min = f_lon - delta_lon + shift
+            lon_max = f_lon + delta_lon + shift
+            if lon_max < bbox_west or lon_min > bbox_west + cols * dx:
+                continue
+            col_lo = max(0, math.ceil((lon_min - bbox_west) / dx - 0.5 - pad))
+            col_hi = min(
+                cols - 1, math.floor((lon_max - bbox_west) / dx - 0.5 + pad)
+            )
+            if col_lo > col_hi:
+                continue
+            for row in range(row_lo, row_hi + 1):
+                centre_lat = bbox_north - (row + 0.5) * dy
+                for col in range(col_lo, col_hi + 1):
+                    if (row, col) in masked:
+                        continue
+                    centre_lon = bbox_west + (col + 0.5) * dx
+                    if haversine_km(centre_lat, centre_lon, f_lat, f_lon) <= radius:
+                        masked.add((row, col))
+    return masked
 
 
 def apply_mask(
