@@ -265,6 +265,7 @@ jobs:
           # the publish job finds data/processed/... and work/... .
           path: |
             data/processed
+            site/data
             work/manifest.new.json
             work/raw.sha256
           if-no-files-found: error
@@ -297,6 +298,9 @@ jobs:
         run: |
           mkdir -p "$AGGREGATES_DIR" "$(dirname "$MANIFEST_PATH")"
           cp -R work/artifact/data/processed/. "$AGGREGATES_DIR"/
+          mkdir -p site/data
+          cp -R work/artifact/site/data/. site/data/
+          for f in latest.json series.csv governorates.geojson cities.json; do test -s "site/data/$f"; done
           cp work/artifact/work/manifest.new.json work/manifest.new.json
           python3 src/manifest.py verify \
             --root "$AGGREGATES_DIR" --manifest work/manifest.new.json --check-extra
@@ -320,7 +324,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -- "$AGGREGATES_DIR" "$MANIFEST_PATH"
+          git add -- "$AGGREGATES_DIR" "$MANIFEST_PATH" site/data
           if git diff --cached --quiet; then
             echo "no changes: newest complete month already ingested; nothing to commit"
             echo "## Monthly refresh: no new data" >> "$GITHUB_STEP_SUMMARY"

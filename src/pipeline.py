@@ -152,6 +152,9 @@ class PipelineConfig:
     # Sanity range for the summed governorate area (Syria ~185k km2).
     # Tests with synthetic mini-governorates pass None via the API.
     expected_total_area_km2: Optional[tuple[float, float]] = (140_000.0, 230_000.0)
+    # Site data outputs (latest/series/geojson/cities). None via API
+    # (tests); CLI defaults to site/data so workflow validation passes.
+    site_data_dir: Optional[Path] = None
 
     def validate(self) -> None:
         if self.product not in cmr.PRODUCTS:
@@ -2126,6 +2129,126 @@ def _code_sha256() -> str:
         return "unavailable"
 
 
+
+def _ring_centroid(ring: Sequence[tuple[float, float]]) -> tuple[float, float]:
+    """Shoelace centroid of a ring; bbox centre fallback if degenerate."""
+    area2 = cx = cy = 0.0
+    pts = list(ring)
+    for (x1, y1), (x2, y2) in zip(pts, pts[1:] + pts[:1]):
+        cross = x1 * y2 - x2 * y1
+        area2 += cross
+        cx += (x1 + x2) * cross
+        cy += (y1 + y2) * cross
+    if abs(area2) < 1e-12:
+        xs = [q[0] for q in pts]; ys = [q[1] for q in pts]
+        return (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
+    return cx / (3 * area2), cy / (3 * area2)
+
+
+def write_site_data(
+    site_dir: Path,
+    *,
+    out_dir: Path,
+    aggregates_doc: Mapping[str, Any],
+    governorates: Sequence[MatchedGovernorate],
+    generated_at: str,
+) -> dict[str, str]:
+    """Generate site/data/{latest.json,series.csv,governorates.geojson,cities.json}.
+
+    Derived only from the aggregates just computed (and prior monthly
+    aggregate files for the series) plus the matched HDX boundaries.
+    cities.json holds governorate label points (largest-ring centroids),
+    explicitly not city measurements. No invented values: withheld
+    headline values stay null.
+    """
+    site_dir.mkdir(parents=True, exist_ok=True)
+    rows = list(aggregates_doc["rows"])
+    by_iso = {r["iso3166_2"]: r for r in rows}
+    latest = {
+        **dict(aggregates_doc),
+        "generated_at": generated_at,
+        "note": "Latest monthly aggregates; flare_masked=false, see "
+        "provenance. Null headline values are withheld by coverage "
+        "gates, never zeros.",
+    }
+    _atomic_write_text(site_dir / "latest.json",
+                       json.dumps(latest, ensure_ascii=False, indent=2) + "\n")
+    # Series: every monthly aggregate file present, current included.
+    series_rows: list[dict[str, Any]] = []
+    monthly_dir = out_dir / "monthly"
+    docs: dict[tuple[str, str, str], Mapping[str, Any]] = {}
+    if monthly_dir.is_dir():
+        for f in sorted(monthly_dir.glob("*_governorates.json")):
+            try:
+                doc = json.loads(f.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError):
+                continue
+            docs[(doc.get("period"), doc.get("product"), doc.get("layer"))] = doc
+    docs[(aggregates_doc["period"], aggregates_doc["product"],
+          aggregates_doc["layer"])] = aggregates_doc
+    for key in sorted(docs, key=lambda k: (str(k[0]), str(k[1]), str(k[2]))):
+        doc = docs[key]
+        for r in doc["rows"]:
+            series_rows.append({"period": doc["period"],
+                                "product": doc["product"],
+                                "layer": doc["layer"], **r})
+    _atomic_write_text(site_dir / "series.csv", _csv_text(series_rows))
+    features = []
+    cities = []
+    for gov in governorates:
+        rings = []
+        for ring in gov.rings:
+            pts = [[round(float(x), 5), round(float(y), 5)] for x, y in ring]
+            if pts and pts[0] != pts[-1]:
+                pts.append(list(pts[0]))
+            if len(pts) >= 4:
+                rings.append(pts)
+        row = by_iso.get(gov.ref.iso3166_2, {})
+        geometry = ({"type": "Polygon", "coordinates": rings}
+                    if len(rings) == 1 else
+                    {"type": "MultiPolygon",
+                     "coordinates": [[r] for r in rings]})
+        features.append({
+            "type": "Feature",
+            "properties": {
+                "iso3166_2": gov.ref.iso3166_2,
+                "pcode_legacy": gov.ref.pcode_legacy,
+                "name_ar": gov.ref.name_ar, "name_en": gov.ref.name_en,
+                "period": aggregates_doc["period"],
+                "status": row.get("status"), "sol": row.get("sol"),
+                "mean_radiance": row.get("mean_radiance"),
+                "coverage_share": row.get("coverage_share"),
+                "share_of_national_sol": row.get("share_of_national_sol"),
+                "flare_masked": False,
+            },
+            "geometry": geometry,
+        })
+        largest = max(gov.rings, key=len) if gov.rings else []
+        lon, lat = _ring_centroid(largest) if largest else (None, None)
+        cities.append({
+            "name_ar": gov.ref.name_ar, "name_en": gov.ref.name_en,
+            "iso3166_2": gov.ref.iso3166_2,
+            "pcode_legacy": gov.ref.pcode_legacy,
+            "lon": round(lon, 5) if lon is not None else None,
+            "lat": round(lat, 5) if lat is not None else None,
+            "point_type": "governorate_label_point_centroid",
+            "period": aggregates_doc["period"],
+            "sol": row.get("sol"), "status": row.get("status"),
+        })
+    _atomic_write_text(site_dir / "governorates.geojson", json.dumps({
+        "type": "FeatureCollection", "generated_at": generated_at,
+        "attribution": "Boundaries: UN OCHA / UNCS via HDX (CC BY-IGO); "
+        "coordinates rounded to 5 decimals for display.",
+        "features": features}, ensure_ascii=False) + "\n")
+    _atomic_write_text(site_dir / "cities.json", json.dumps({
+        "generated_at": generated_at, "period": aggregates_doc["period"],
+        "note": "Governorate label points (largest-ring centroids) for "
+        "map labelling; not city locations or city measurements.",
+        "cities": cities}, ensure_ascii=False, indent=2) + "\n")
+    return {name: str(site_dir / name) for name in
+            ("latest.json", "series.csv", "governorates.geojson", "cities.json")}
+
+
 # ---------------------------------------------------------------------------
 # Orchestration
 # ---------------------------------------------------------------------------
@@ -2339,12 +2462,21 @@ def run_monthly(
         except (OSError, json.JSONDecodeError):
             existing = {}
         if existing.get("input_fingerprint") == input_fingerprint:
+            site_outputs = {}
+            if config.site_data_dir is not None:
+                site_outputs = write_site_data(
+                    config.site_data_dir, out_dir=config.out_dir,
+                    aggregates_doc={"period": period, "product": config.product,
+                                    "layer": config.layer, "rows": rows,
+                                    "flare_masked": False},
+                    governorates=governorates, generated_at=generated_at)
             return {
                 "status": "unchanged",
                 "period": period,
                 "product": config.product,
                 "layer": config.layer,
                 "outputs": {k: str(v) for k, v in paths.items()},
+                "site_outputs": site_outputs,
                 "warnings": warnings,
                 "note": "identical inputs already ingested; outputs "
                 "left untouched so the run commits nothing",
@@ -2481,6 +2613,12 @@ def run_monthly(
         "file including this one. Raw granules are fingerprinted here "
         "and deleted by the caller; they are never committed.",
     }
+    site_outputs = {}
+    if config.site_data_dir is not None:
+        site_outputs = write_site_data(
+            config.site_data_dir, out_dir=config.out_dir,
+            aggregates_doc=aggregates_doc, governorates=governorates,
+            generated_at=generated_at)
     _atomic_write_text(
         paths["manifest"],
         json.dumps(run_manifest, ensure_ascii=False, indent=2) + "\n",
@@ -2495,6 +2633,7 @@ def run_monthly(
         "product": config.product,
         "layer": config.layer,
         "outputs": {k: str(v) for k, v in paths.items()},
+        "site_outputs": site_outputs,
         "row_status_counts": status_counts,
         "national_coverage_share": rows[0]["coverage_share"],
         "national_status": rows[0]["status"],
@@ -2582,6 +2721,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="treat this YYYY-MM-DD as today (reproducibility/testing)",
     )
     monthly.add_argument(
+        "--site-data-dir", type=Path, default=Path("site/data"),
+        help="write latest.json/series.csv/governorates.geojson/"
+        "cities.json here (default site/data)",
+    )
+    monthly.add_argument(
         "--force",
         action="store_true",
         help="rewrite outputs even if identical inputs were ingested",
@@ -2631,6 +2775,7 @@ def main(
             timeout=args.timeout,
             retries=args.retries,
             force=args.force,
+            site_data_dir=args.site_data_dir,
         )
         summary = run_monthly(
             config,

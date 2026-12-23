@@ -1088,10 +1088,51 @@ class WorkflowContractTest(unittest.TestCase):
 
     def test_commit_aggregates_only(self):
         self.assertIn(
-            'git add -- "$AGGREGATES_DIR" "$MANIFEST_PATH"', self.text
+            'git add -- "$AGGREGATES_DIR" "$MANIFEST_PATH" site/data',
+            self.text,
         )
         self.assertIn("contents: write", self.text)
         self.assertIn("manifest.py guard", self.text)
+
+
+class SiteDataTest(unittest.TestCase):
+    def test_write_site_data_generates_four_files(self):
+        refs, _ = pl.load_governorate_refs(
+            REPO / "data" / "reference" / "governorates.json")
+        govs = [pl.MatchedGovernorate(
+            ref=r, rings=[[(35.0 + i, 33.0), (36.0 + i, 33.0),
+                           (36.0 + i, 34.0), (35.0 + i, 34.0)]],
+            matched_by="test", source_pcode=None,
+            source_name_en=None, source_name_ar=None)
+            for i, r in enumerate(refs)]
+        rows = [{"level": "national", "iso3166_2": "SY", "status": "ok",
+                 "sol": 10.0, "mean_radiance": 1.0, "coverage_share": 1.0,
+                 "share_of_national_sol": 1.0}] + [
+            {"level": "governorate", "iso3166_2": r.iso3166_2,
+             "status": "ok", "sol": 1.0, "mean_radiance": 0.5,
+             "coverage_share": 0.99, "share_of_national_sol": 0.1}
+            for r in refs]
+        doc = {"period": "2026-10", "product": "VJ146A3",
+               "layer": "NearNadir_Composite_Snow_Free", "rows": rows,
+               "flare_masked": False}
+        with tempfile.TemporaryDirectory() as td:
+            out = Path(td) / "processed"; site = Path(td) / "site" / "data"
+            written = pl.write_site_data(
+                site, out_dir=out, aggregates_doc=doc, governorates=govs,
+                generated_at="2026-12-23T00:00:00Z")
+            self.assertEqual(len(written), 4)
+            for name in ("latest.json", "series.csv",
+                         "governorates.geojson", "cities.json"):
+                self.assertTrue((site / name).stat().st_size > 0, name)
+            latest = json.loads((site / "latest.json").read_text())
+            self.assertEqual(latest["period"], "2026-10")
+            geo = json.loads((site / "governorates.geojson").read_text())
+            self.assertEqual(len(geo["features"]), 14)
+            cities = json.loads((site / "cities.json").read_text())
+            self.assertEqual(len(cities["cities"]), 14)
+            self.assertIn("not city", cities["note"])
+            series = (site / "series.csv").read_text().splitlines()
+            self.assertEqual(len(series), 16)  # header + 15 rows
 
 
 if __name__ == "__main__":
