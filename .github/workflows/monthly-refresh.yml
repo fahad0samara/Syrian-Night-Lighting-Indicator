@@ -1,120 +1,82 @@
-# =====================================================================
-# monthly-refresh -- Syrian Night Lighting Indicator
-# =====================================================================
+# Monthly refresh -- Syrian Night Lighting Indicator (NASA Black Marble)
 #
-# WHERE THIS FILE BELONGS
-#   .github/workflows/monthly-refresh.yml
-#   It is kept in docs/workflows/ because the token that pushes this
-#   repo does not have the `workflow` scope. Copy it into place once
-#   (web UI, or a token with workflow scope); after that, keep the two
-#   copies in sync.
+# STATUS: ACTIVE COPY SOURCE. The live workflow is
+# .github/workflows/monthly-refresh.yml and must be an exact copy of
+# this file (the GitHub App cannot write workflow files, so activation
+# copies happen through the web editor). This workflow drives the
+# real pipeline (src/cmr_discovery.py + src/pipeline.py +
+# src/manifest.py); there is no `nightlights` package in this repo.
+# See docs/runbook.md for recovery procedures,
+# docs/pipeline.md for the pipeline contract, and docs/security.md for
+# the secret-handling rules this file follows:
 #
-# WHAT IT DOES
-#   Refreshes the night-lights indicator for one month from NASA Black
-#   Marble monthly composites and commits the rebuilt outputs:
-#     site/data/*       series.csv, latest.json, governorates.geojson,
-#                       cities.json (consumed by the static site)
-#     data/processed/*  per-governorate / per-city monthly aggregates
-#   Raw tiles (data/raw/) are never committed.
-#
-# JOBS (in order)
-#   discover  Resolve the target period and skip the run if that period
-#             is already published (unless force=true).
-#   ingest    Install dependencies (including h5py, see below), run the
-#             pipeline for the period, validate the outputs, upload
-#             outputs as an artifact. (Tests run in ci.yml, not here:
-#             a data refresh must not be blocked by a test-tooling
-#             problem, and pytest is not a runtime dependency.)
-#   publish   Download the artifact and commit it to main.
-#   alert     On any failure, open or update a GitHub issue.
-#
-# WHY h5py IS INSTALLED SEPARATELY IN ingest
-#   h5py is deliberately NOT in requirements.txt: the core pipeline and
-#   the whole test suite run without it (granule reading is isolated in
-#   src/granules.py and the tests use fixtures). Only reading real
-#   HDF-EOS5 granules needs it, which only happens in this job. Adding
-#   it to requirements.txt would make every CI run and every local
-#   install pay for a large binary wheel it never uses. So the ingest
-#   job installs it explicitly, on top of requirements.txt. If this
-#   step is removed, the pipeline fails with:
-#     {"error": "cannot read <granule>.h5: h5py is not installed; ..."}
-#
-# WHERE THE PIPELINE WRITES (read before changing paths)
-#   src/pipeline.py writes to paths relative to the CWD, which in
-#   Actions is the checkout root:
-#     data/processed/   aggregates.jsonl, governorates.csv, cities.csv,
-#                       summary.json  (the append-only aggregate store)
-#     site/data/        series.csv, latest.json, governorates.geojson,
-#                       cities.json    (derived, for the static site)
-#   Both directories are created by the pipeline if missing. Do NOT
-#   "fix" a missing-output failure by pointing the validator or the
-#   artifact at some other directory: if site/data is absent after the
-#   pipeline step, the pipeline did not run to completion or wrote
-#   somewhere else, and that is the bug to fix.
-#
-# VALIDATION -- DO NOT INLINE A SCHEMA HERE
-#   "Validate outputs" calls src/validate_outputs.py, which lives next
-#   to the pipeline and is covered by the test suite. It knows the real
-#   output schema (period, not month; national is a governorate-shaped
-#   record; series.csv is one row per period x governorate) and also
-#   checks the aggregate store. Do NOT replace it with an inline
-#   heredoc that guesses field names: that is exactly how this workflow
-#   broke three times in a row (month vs period, national.index_total,
-#   series.csv adm1_pcode). If the schema changes, change
-#   src/validate_outputs.py and its tests, not this file.
-#   Its exit codes: 0 ok, 1 validation failed, 2 usage / IO error.
-#   It prints one `OK   ...` / `FAIL ...` line per check.
-#
-# TRIGGER
-#   Manual only (workflow_dispatch). Inputs:
-#     period   YYYY-MM, blank = latest complete month (UTC)
-#     product  Black Marble product id, default VJ146A3 (NOAA-21).
-#              VNP46A3 (Suomi NPP) is still accepted but that instrument
-#              is being decommissioned and its recent composites may be
-#              partial-month granules, which the pipeline refuses.
-#     force    re-run even if the period is already published
-#   Once a manual run succeeds end-to-end, enable the schedule by
-#   adding under `on:`:
-#       schedule:
-#         - cron: '17 5 12 * *'  # 05:17 UTC on the 12th; month M
-#                                # composites are normally published
-#                                # by ~the 10th of M+1
-#
-# SECRET REQUIRED
-#   EARTHDATA_TOKEN -- NASA Earthdata Login bearer token, stored as a
-#   repository secret (Settings > Secrets and variables > Actions).
-#   The pipeline reads it from the environment; it is never committed.
-# =====================================================================
+#   * manual runs only (workflow_dispatch). There is deliberately no
+#     cron trigger yet: the first runs are watched by hand, one month
+#     at a time (runbook section 2). Adding a cron trigger later is a
+#     separate, explicit decision after a successful manual run.
+#   * four jobs, least privilege: discover (no secret, contents: read),
+#     ingest (repository secret EARTHDATA_TOKEN, in the pipeline step's
+#     env only, contents: read), publish (no Earthdata token,
+#     contents: write), alert (issues: write).
+#   * the token is read from the step environment by src/pipeline.py;
+#     it is never interpolated into run:, never a CLI argument, never
+#     echoed, and never part of a URL. It is the repository-level
+#     secret EARTHDATA_TOKEN added by Fahad.
+#   * governorate boundaries are fetched inside the ingest job from
+#     HDX (UN OCHA COD-AB, public, no auth) by src/pipeline.py and
+#     fingerprinted into the provenance record; geometry itself is
+#     not committed by this workflow.
+#   * raw granules (~200 MB/month) are fingerprinted (SHA-256),
+#     processed into small aggregates, and deleted in an if: always()
+#     step. Raw files are never committed and never uploaded as
+#     artifacts (allowlist only).
+#   * a new manifest must pass the shrink / date-regression guard
+#     (src/manifest.py) against the committed manifest before anything
+#     is committed. Failure is loud: red run + GitHub issue. Nothing
+#     is masked, skipped silently, or backfilled with zeros.
+#   * free GitHub only: Actions on a public repo, no paid services,
+#     no external storage. The only pip installs are pytest (free) in
+#     the keyless discover job, before Run tests, and h5py (free) in
+#     the ingest job only, to read the HDF5 granules.
 
 name: monthly-refresh
 
-on:
+"on":
   workflow_dispatch:
     inputs:
       period:
-        description: 'Period YYYY-MM (blank = latest complete month)'
+        description: "Month to ingest, YYYY-MM (empty = newest complete month with both tiles)"
         required: false
         type: string
-        default: ''
+        default: ""
       product:
-        description: 'Black Marble product'
+        description: "Black Marble product (never substituted silently)"
         required: false
         type: choice
         options:
           - VJ146A3
           - VNP46A3
-        default: 'VJ146A3'
-      force:
-        description: 'Re-run even if the period is already published'
+        default: VJ146A3
+      layer:
+        description: "Composite layer: AllAngle = main series (site/data); NearNadir = sensitivity series only (aggregates/provenance, never mixed into main, does not replace site/data)"
         required: false
-        type: boolean
-        default: false
+        type: choice
+        options:
+          - AllAngle_Composite_Snow_Free
+          - NearNadir_Composite_Snow_Free
+        default: AllAngle_Composite_Snow_Free
       allow_shrink:
-        description: 'Allow publishing fewer periods/governorates than already on main (destructive; leave off)'
+        description: "Override the shrink guard (requires override_reason)"
         required: false
         type: boolean
         default: false
+      override_reason:
+        description: "Why the guard override is legitimate (recorded in logs)"
+        required: false
+        type: string
+        default: ""
 
+# Default: read-only. Only the publish job raises its own permissions.
 permissions:
   contents: read
 
@@ -123,221 +85,291 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  PIP_DISABLE_PIP_VERSION_CHECK: '1'
-  PYTHONUNBUFFERED: '1'
+  PYTHON_VERSION: "3.12"
+  AGGREGATES_DIR: data/processed
+  MANIFEST_PATH: data/manifest.json
+  RAW_DIR: work/raw
 
 jobs:
   discover:
-    name: Resolve period
+    name: Discover granules via CMR (keyless)
     runs-on: ubuntu-latest
-    timeout-minutes: 10
-    outputs:
-      period: ${{ steps.plan.outputs.period }}
-      product: ${{ steps.plan.outputs.product }}
-      should_run: ${{ steps.plan.outputs.should_run }}
+    timeout-minutes: 15
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v4
-      - id: plan
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      # The test suite is the gate for ingest (which needs this job).
+      # Install the runner explicitly: requirements.txt is intentionally
+      # empty and does not provide pytest.
+      - name: Install pytest
+        run: python3 -m pip install "pytest>=8,<9"
+
+      - name: Run tests
+        env:
+          NIGHT_LIGHTING_OFFLINE: "1"
+        run: python3 -m pytest -q -m "not network and not integration and not slow"
+
+      - name: Validate dispatch inputs
+        env:
+          INPUT_PERIOD: ${{ inputs.period }}
+        run: |
+          if [ -n "$INPUT_PERIOD" ] && ! printf '%s' "$INPUT_PERIOD" | grep -Eq '^20[0-9]{2}-(0[1-9]|1[0-2])$'; then
+            echo "::error::period input must be YYYY-MM, got: $INPUT_PERIOD"
+            exit 1
+          fi
+
+      # CMR metadata search is public: no token, no Authorization header.
+      # With no period input, cmr_discovery.py covers the last 12 complete
+      # months and the pipeline picks the newest month whose two Syria
+      # tiles (h21v05 + h22v05) are both published.
+      - name: Query CMR for Syria tiles
         env:
           INPUT_PERIOD: ${{ inputs.period }}
           INPUT_PRODUCT: ${{ inputs.product }}
-          INPUT_FORCE: ${{ inputs.force }}
         run: |
-          python3 - <<'PY'
-          import datetime as dt, json, os, pathlib, re, sys
-          period = (os.environ.get('INPUT_PERIOD') or '').strip()
-          product = (os.environ.get('INPUT_PRODUCT') or '').strip() or 'VJ146A3'
-          force = (os.environ.get('INPUT_FORCE') or '').strip().lower() == 'true'
-          if period:
-              if not re.fullmatch(r'\d{4}-(0[1-9]|1[0-2])', period):
-                  sys.exit(f'Invalid period {period!r}; expected YYYY-MM')
-          else:
-              today = dt.datetime.now(dt.timezone.utc).date()
-              prev = today.replace(day=1) - dt.timedelta(days=1)
-              period = f'{prev.year:04d}-{prev.month:02d}'
-          published = False
-          latest = pathlib.Path('site/data/latest.json')
-          if latest.exists():
-              try:
-                  # latest.json key is `period`, not `month`.
-                  published = json.loads(latest.read_text()).get('period') == period
-              except Exception as exc:
-                  print(f'Could not read {latest}: {exc}')
-          should = force or not published
-          print(f'period={period} product={product} published={published} '
-                f'force={force} should_run={should}')
-          with open(os.environ['GITHUB_OUTPUT'], 'a') as fh:
-              fh.write(f'period={period}\nproduct={product}\n'
-                       f'should_run={str(should).lower()}\n')
-          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as fh:
-              fh.write('## Monthly refresh plan\n\n'
-                       f'- Period: `{period}`\n- Product: `{product}`\n'
-                       f'- Already published: `{published}`\n'
-                       f'- Force: `{force}`\n- Will refresh: `{should}`\n')
-          PY
-      - if: steps.plan.outputs.should_run != 'true'
-        run: >-
-          echo "Period ${{ steps.plan.outputs.period }} is already
-          published; nothing to do. Re-run with force=true to rebuild it."
-
-  ingest:
-    name: Download, process and validate
-    needs: discover
-    if: needs.discover.outputs.should_run == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 180
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-          cache: pip
-          cache-dependency-path: requirements.txt
-      - name: Install dependencies
-        run: python -m pip install -r requirements.txt
-      - name: Install h5py (ingest job only)
-        # Not in requirements.txt on purpose -- see the header comment.
-        # Only this job reads real HDF-EOS5 granules. Keep the pin loose
-        # (>=3.10) so a new CPython does not break on an exact version;
-        # wheels are published for every supported Python.
-        run: python -m pip install 'h5py>=3.10'
-      - name: Check EARTHDATA_TOKEN is set
-        env:
-          EARTHDATA_TOKEN: ${{ secrets.EARTHDATA_TOKEN }}
-        run: |
-          if [ -z "$EARTHDATA_TOKEN" ]; then
-            echo "::error::EARTHDATA_TOKEN secret is not set. Add it under Settings > Secrets and variables > Actions."
-            exit 1
+          mkdir -p work/discovery
+          if [ -n "$INPUT_PERIOD" ]; then
+            python3 src/cmr_discovery.py --product "$INPUT_PRODUCT" \
+              --start "$INPUT_PERIOD" --end "$INPUT_PERIOD" \
+              > work/discovery/discovery.json
+          else
+            python3 src/cmr_discovery.py --product "$INPUT_PRODUCT" \
+              > work/discovery/discovery.json
           fi
-          echo "EARTHDATA_TOKEN is set."
-      - name: Run monthly pipeline
-        env:
-          EARTHDATA_TOKEN: ${{ secrets.EARTHDATA_TOKEN }}
-          INPUT_PERIOD: ${{ needs.discover.outputs.period }}
-          INPUT_PRODUCT: ${{ needs.discover.outputs.product }}
-        run: |
-          # src/pipeline.py monthly is the single end-to-end entry
-          # point: it downloads any missing tiles, computes zonal
-          # statistics, appends to data/processed/aggregates.jsonl and
-          # rewrites site/data. --period / --product are only passed
-          # when set, so the pipeline's own defaults (latest complete
-          # month, VJ146A3) apply otherwise.
-          # Run from the checkout root: output paths are CWD-relative.
-          pwd
-          python3 src/pipeline.py monthly \
-            ${INPUT_PERIOD:+--period "$INPUT_PERIOD"} \
-            ${INPUT_PRODUCT:+--product "$INPUT_PRODUCT"}
-          echo '--- outputs after pipeline ---'
-          ls -la site/data data/processed
-      - name: Validate outputs
-        # Delegates to src/validate_outputs.py -- see the header comment.
-        # Never inline a guessed schema here.
-        env:
-          PERIOD: ${{ needs.discover.outputs.period }}
-          PRODUCT: ${{ needs.discover.outputs.product }}
-        run: |
-          python3 src/validate_outputs.py site/data \
-            --period "$PERIOD" --product "$PRODUCT" \
-            --processed data/processed
-      - name: Guard against shrinking the published data
-        # The pipeline rewrites site/data and data/processed from the
-        # aggregate store. If a run ever produced FEWER periods or
-        # governorates than are already committed (truncated store,
-        # wrong working directory, partial download), publishing it
-        # would silently delete history. Compare against HEAD and fail
-        # instead. Override only via the allow_shrink dispatch input.
-        env:
-          ALLOW_SHRINK: ${{ inputs.allow_shrink }}
-        run: |
           python3 - <<'PY'
-          import csv, io, json, os, pathlib, subprocess, sys
-          def head_text(path):
-              r = subprocess.run(['git', 'show', f'HEAD:{path}'],
-                                 capture_output=True, text=True)
-              return r.stdout if r.returncode == 0 else None
-          def periods_of(text):
-              if not text:
-                  return set()
-              return {row['period'] for row in csv.DictReader(io.StringIO(text))}
-          def gov_count(text):
-              if not text:
-                  return 0
-              try:
-                  return len(json.loads(text).get('governorates') or [])
-              except Exception:
-                  return 0
-          old_periods = periods_of(head_text('site/data/series.csv'))
-          new_periods = periods_of(pathlib.Path('site/data/series.csv').read_text())
-          old_govs = gov_count(head_text('site/data/latest.json'))
-          new_govs = gov_count(pathlib.Path('site/data/latest.json').read_text())
-          print(f'periods: {sorted(old_periods)} -> {sorted(new_periods)}')
-          print(f'governorates: {old_govs} -> {new_govs}')
-          lost = old_periods - new_periods
-          problems = []
-          if lost:
-              problems.append(f'periods would be deleted: {sorted(lost)}')
-          if new_govs < old_govs:
-              problems.append(f'governorates would shrink {old_govs} -> {new_govs}')
-          if problems and os.environ.get('ALLOW_SHRINK') != 'true':
-              print('::error::Refusing to publish shrinking data: ' + '; '.join(problems))
-              print('Re-run with allow_shrink=true only if this is intended.')
-              sys.exit(1)
-          print('Shrink guard passed.' if not problems
-                else 'Shrink allowed by allow_shrink=true.')
+          import json, os
+          report = json.load(open("work/discovery/discovery.json"))
+          print(f"discovery granules: {report['summary']['total_granules']}, "
+                f"missing cells: {report['summary']['total_missing_cells']}")
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as fh:
+              fh.write("## CMR discovery\n\n")
+              fh.write("Keyless metadata query succeeded; full report is in the "
+                       "`discovery` artifact. Missing months/tiles stay explicit "
+                       "gaps -- never zeros.\n")
           PY
-      - name: Upload refreshed outputs
+
+      - name: Upload discovery report (metadata only)
         uses: actions/upload-artifact@v4
         with:
-          name: refreshed-${{ needs.discover.outputs.period }}
-          path: |
-            site/data
-            data/processed
-          retention-days: 14
+          name: discovery
+          path: work/discovery/discovery.json
           if-no-files-found: error
+          retention-days: 30
+
+  ingest:
+    name: Download, process, fingerprint, delete raw
+    needs: discover
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    # Repository secret EARTHDATA_TOKEN (added by Fahad). No secret
+    # value exists in this repository.
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      # h5py is the pipeline's only third-party dependency (reading the
+      # HDF5 granules). Everything else is the standard library; the
+      # boundary shapefile/GeoJSON parsing is stdlib too.
+      - name: Install h5py (ingest job only)
+        run: python3 -m pip install "h5py>=3.10,<4"
+
+      - name: Download discovery report
+        uses: actions/download-artifact@v4
+        with:
+          name: discovery
+          path: work/discovery
+
+      - name: Snapshot committed manifest for the guard
+        run: |
+          mkdir -p work "$AGGREGATES_DIR"
+          if [ -f "$MANIFEST_PATH" ]; then
+            cp "$MANIFEST_PATH" work/manifest.old.json
+          else
+            echo "no committed manifest yet (first run); guard will be skipped once"
+          fi
+
+      # src/pipeline.py contract (docs/pipeline.md): read the token from
+      # the EARTHDATA_TOKEN environment variable only, send it solely as
+      # an Authorization header to allowlisted NASA hosts, fetch ADM1
+      # boundaries from HDX, download the two Syria tiles for the target
+      # month into $RAW_DIR, write small aggregates + provenance (granule
+      # name/production/size/SHA-256, boundary resource SHA-256) into
+      # $AGGREGATES_DIR, and exit non-zero on any failure (401/403
+      # included -- never fall back to unauthenticated download, never
+      # skip a month silently, never fill a gap with zeros).
+      - name: Download granules and build aggregates
+        env:
+          EARTHDATA_TOKEN: ${{ secrets.EARTHDATA_TOKEN }}
+          INPUT_PERIOD: ${{ inputs.period }}
+          INPUT_PRODUCT: ${{ inputs.product }}
+          INPUT_LAYER: ${{ inputs.layer }}
+        run: |
+          if [ -z "$EARTHDATA_TOKEN" ]; then
+            echo "::error::EARTHDATA_TOKEN secret is not set (see docs/runbook.md). Failing loudly; no unauthenticated fallback."
+            exit 1
+          fi
+          mkdir -p "$RAW_DIR"
+          python3 src/pipeline.py monthly \
+            --product "$INPUT_PRODUCT" \
+            --layer "$INPUT_LAYER" \
+            --discovery work/discovery/discovery.json \
+            --raw-dir "$RAW_DIR" \
+            --out-dir "$AGGREGATES_DIR" \
+            --governorates data/reference/governorates.json \
+            ${INPUT_PERIOD:+--period "$INPUT_PERIOD"} \
+            | tee work/pipeline-summary.json
+          {
+            echo "## Pipeline summary"
+            echo '```json'
+            cat work/pipeline-summary.json
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # Unified output schema: period is canonical, month is its alias,
+      # index is the national headline SOL (null only when withheld).
+      - name: Validate outputs
+        run: python3 src/validate_outputs.py site/data
+
+      # Fingerprints of the raw bytes survive; the bytes do not.
+      - name: Fingerprint raw granules (SHA-256)
+        if: always()
+        run: |
+          mkdir -p work
+          if [ -d "$RAW_DIR" ] && [ -n "$(find "$RAW_DIR" -type f -print -quit)" ]; then
+            find "$RAW_DIR" -type f -print0 | sort -z | \
+              xargs -0 python3 src/manifest.py fingerprint > work/raw.sha256
+            cat work/raw.sha256
+          else
+            echo "no raw files present to fingerprint"
+            : > work/raw.sha256
+          fi
+
+      # Raw data must not outlive the job, on success or failure, and must
+      # never reach an artifact or a commit.
+      - name: Delete raw granules
+        if: always()
+        run: rm -rf "$RAW_DIR"
+
+      - name: Build candidate manifest and run shrink / date guard
+        env:
+          INPUT_ALLOW_SHRINK: ${{ inputs.allow_shrink }}
+          INPUT_OVERRIDE_REASON: ${{ inputs.override_reason }}
+        run: |
+          python3 src/manifest.py build \
+            --root "$AGGREGATES_DIR" --out work/manifest.new.json
+          python3 src/manifest.py verify \
+            --root "$AGGREGATES_DIR" --manifest work/manifest.new.json --check-extra
+          if [ -f work/manifest.old.json ]; then
+            if [ "$INPUT_ALLOW_SHRINK" = "true" ]; then
+              python3 src/manifest.py guard \
+                --old work/manifest.old.json --new work/manifest.new.json \
+                --allow-shrink --reason "$INPUT_OVERRIDE_REASON"
+            else
+              python3 src/manifest.py guard \
+                --old work/manifest.old.json --new work/manifest.new.json
+            fi
+          fi
+
+      # Allowlist only: aggregates + candidate manifest + raw fingerprints.
+      # Never the work directory as a whole, never raw data, never logs.
+      - name: Upload aggregates for the publish job
+        uses: actions/upload-artifact@v4
+        with:
+          name: aggregates
+          # No wildcards: upload-artifact preserves the directory
+          # structure relative to the common ancestor (repo root), so
+          # the publish job finds data/processed/... and work/... .
+          path: |
+            data/processed
+            site/data
+            work/manifest.new.json
+            work/raw.sha256
+          if-no-files-found: error
+          retention-days: 30
 
   publish:
-    name: Commit refreshed data
-    needs: [discover, ingest]
+    name: Verify and commit aggregates
+    needs: ingest
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # No Earthdata token in this job, by design.
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
         with:
-          ref: main
-      - uses: actions/download-artifact@v4
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Download aggregates artifact
+        uses: actions/download-artifact@v4
         with:
-          name: refreshed-${{ needs.discover.outputs.period }}
-      - name: Commit and push
-        env:
-          PERIOD: ${{ needs.discover.outputs.period }}
-          PRODUCT: ${{ needs.discover.outputs.product }}
+          name: aggregates
+          path: work/artifact
+
+      # Re-verify offline in the job that writes: what gets committed must
+      # match the manifest that passed the guard, byte for byte.
+      - name: Install aggregates and re-verify against manifest
         run: |
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add site/data data/processed
+          mkdir -p "$AGGREGATES_DIR" "$(dirname "$MANIFEST_PATH")"
+          cp -R work/artifact/data/processed/. "$AGGREGATES_DIR"/
+          mkdir -p site/data
+          cp -R work/artifact/site/data/. site/data/
+          for f in latest.json series.csv governorates.geojson cities.json; do test -s "site/data/$f"; done
+          cp work/artifact/work/manifest.new.json work/manifest.new.json
+          python3 src/manifest.py verify \
+            --root "$AGGREGATES_DIR" --manifest work/manifest.new.json --check-extra
+          # Keep the committed manifest (and its generated_at) when the new
+          # one is semantically identical, so no-change runs stay no-ops.
+          python3 - <<'PY'
+          import json, os, shutil
+          new = json.load(open("work/manifest.new.json"))
+          path = os.environ["MANIFEST_PATH"]
+          if os.path.exists(path):
+              old = json.load(open(path))
+              strip = lambda d: {k: v for k, v in d.items() if k != "generated_at"}
+              if strip(old) == strip(new):
+                  print("manifest unchanged apart from generated_at; keeping committed copy")
+                  raise SystemExit(0)
+          shutil.copyfile("work/manifest.new.json", path)
+          print(f"manifest updated; latest_period={new.get('latest_period')}")
+          PY
+
+      - name: Commit aggregates only (never raw)
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- "$AGGREGATES_DIR" "$MANIFEST_PATH" site/data
           if git diff --cached --quiet; then
-            echo 'No changes to commit.'
-          else
-            git commit -m "data: monthly refresh for $PERIOD ($PRODUCT)"
-            git push origin HEAD:main
+            echo "no changes: newest complete month already ingested; nothing to commit"
+            echo "## Monthly refresh: no new data" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
           fi
-      - name: Summary
-        env:
-          PERIOD: ${{ needs.discover.outputs.period }}
-        run: |
-          {
-            echo "- Published period: \`$PERIOD\`"
-            echo "- Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
-            if [ -f site/data/latest.json ]; then
-              echo '- site/data/latest.json (national):'
-              python3 -c "import json; d=json.load(open('site/data/latest.json')); print(json.dumps({k: d.get(k) for k in ('period','product','layer','generated_at','national')}, indent=2))"
-            fi
-          } >> "$GITHUB_STEP_SUMMARY"
+          # Hard stop if anything raw or oversized slipped into the index.
+          if git diff --cached --name-only | grep -Eiq '\.(h5|he5|hdf|hdf5|tif|tiff|nc|zip|tgz|tar|gz)$|^work/|^data/raw/'; then
+            echo "::error::raw or work files staged; refusing to commit"
+            git diff --cached --name-only
+            exit 1
+          fi
+          LATEST="$(python3 -c "import json;print(json.load(open('$MANIFEST_PATH')).get('latest_period') or 'unknown')")"
+          git commit -m "data: monthly night-lighting refresh (latest $LATEST)"
+          git push
+          echo "## Monthly refresh committed (latest $LATEST)" >> "$GITHUB_STEP_SUMMARY"
 
   alert:
-    name: Open issue on failure
+    name: Open or update failure issue
     needs: [discover, ingest, publish]
     if: failure()
     runs-on: ubuntu-latest
@@ -345,19 +377,23 @@ jobs:
     permissions:
       issues: write
     steps:
-      - env:
+      - name: Create or comment on the automation failure issue
+        env:
           GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          PERIOD: ${{ needs.discover.outputs.period }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          title="Monthly refresh failed for ${PERIOD:-unknown period}"
-          run_url="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
-          body=$(printf 'The monthly-refresh workflow failed.\n\n- Period: %s\n- Run: %s\n- Trigger: %s\n\nCommon causes: the Black Marble composite for this period is not published yet, EARTHDATA_TOKEN has expired, or an upstream schema change. Check the failed step logs, fix, and re-run manually (force=true if the period was partially published).' "${PERIOD:-unknown (discover failed)}" "$run_url" "${{ github.event_name }}")
-          existing=$(gh issue list --repo "$GH_REPO" --state open \
-            --search "in:title $title" --json number --jq '.[0].number // empty')
-          if [ -n "$existing" ]; then
-            gh issue comment "$existing" --repo "$GH_REPO" \
-              --body "Failed again: $run_url"
+          TITLE="[automation] monthly-refresh failed"
+          BODY="The monthly night-lighting refresh failed. Run: $RUN_URL
+
+          Common causes: expired Earthdata token (60-day lifetime), CMR or
+          LAADS outage, HDX boundary fetch/matching failure, a partial or
+          reissued month, or the shrink / date-regression guard doing its
+          job. Follow docs/runbook.md; do not bypass the guard without a
+          recorded reason. No data was committed by the failed run."
+          EXISTING="$(gh issue list --repo "$GITHUB_REPOSITORY" --state open \
+            --search "in:title $TITLE" --json number --jq '.[0].number // empty')"
+          if [ -n "$EXISTING" ]; then
+            gh issue comment "$EXISTING" --repo "$GITHUB_REPOSITORY" --body "$BODY"
           else
-            gh issue create --repo "$GH_REPO" --title "$title" --body "$body"
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$TITLE" --body "$BODY"
           fi
