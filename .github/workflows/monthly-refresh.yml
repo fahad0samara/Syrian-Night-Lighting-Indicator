@@ -21,8 +21,10 @@
 #   discover  Resolve the target period and skip the run if that period
 #             is already published (unless force=true).
 #   ingest    Install dependencies (including h5py, see below), run the
-#             pipeline for the period, validate the outputs, run the
-#             test suite, upload outputs as an artifact.
+#             pipeline for the period, validate the outputs, upload
+#             outputs as an artifact. (Tests run in ci.yml, not here:
+#             a data refresh must not be blocked by a test-tooling
+#             problem, and pytest is not a runtime dependency.)
 #   publish   Download the artifact and commit it to main.
 #   alert     On any failure, open or update a GitHub issue.
 #
@@ -283,8 +285,6 @@ jobs:
           print('Shrink guard passed.' if not problems
                 else 'Shrink allowed by allow_shrink=true.')
           PY
-      - name: Run tests
-        run: python -m pytest -q
       - name: Upload refreshed outputs
         uses: actions/upload-artifact@v4
         with:
