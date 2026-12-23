@@ -50,34 +50,18 @@
 #   pipeline step, the pipeline did not run to completion or wrote
 #   somewhere else, and that is the bug to fix.
 #
-# OUTPUT SCHEMA (what "Validate outputs" below checks)
-#   These are the pipeline's real field names -- do not invent others.
-#   Verified against a real run (2026-10 / VJ146A3):
-#     site/data/latest.json
-#       schema_version, dataset, period (YYYY-MM), product, layer,
-#       generated_at, flare_masked, method_summary, provenance_file,
-#       coverage {tiles_expected, tiles_found, tiles_missing},
-#       national {index, index_unit, index_note, valid_pixel_fraction,
-#                 lit_area_km2, valid_area_km2, governorates_with_data},
-#       governorates[] {adm1_pcode, name_en, index, valid_pixel_fraction,
-#                       radiance_sum, radiance_mean, lit_area_km2,
-#                       valid_area_km2, coverage_fraction},
-#       cities[] (same shape, adm2_pcode)
-#       There is NO `month` key, NO top-level `index`, and NO
-#       `national.index_total` / `national.index_mean`: the period is
-#       `period`, the headline index is `national.index`.
-#     site/data/series.csv
-#       period, product, layer, flare_masked, national_index,
-#       national_valid_pixel_fraction, national_lit_area_km2,
-#       national_valid_area_km2, governorates_with_data, generated_at
-#       ONE ROW PER PERIOD (not per governorate); governorate detail is
-#       in latest.json / governorates.geojson. There is no adm1_pcode
-#       column. The period column is `period`, not `month`.
-#     site/data/governorates.geojson  FeatureCollection, one feature per
-#       governorate, properties carry the governorate fields above.
-#     site/data/cities.json           {period, product, cities: [...]}
-#     data/processed/aggregates.jsonl one JSON object per (period,
-#       governorate) -- the append-only store the site data derives from.
+# VALIDATION -- DO NOT INLINE A SCHEMA HERE
+#   "Validate outputs" calls src/validate_outputs.py, which lives next
+#   to the pipeline and is covered by the test suite. It knows the real
+#   output schema (period, not month; national is a governorate-shaped
+#   record; series.csv is one row per period x governorate) and also
+#   checks the aggregate store. Do NOT replace it with an inline
+#   heredoc that guesses field names: that is exactly how this workflow
+#   broke three times in a row (month vs period, national.index_total,
+#   series.csv adm1_pcode). If the schema changes, change
+#   src/validate_outputs.py and its tests, not this file.
+#   Its exit codes: 0 ok, 1 validation failed, 2 usage / IO error.
+#   It prints one `OK   ...` / `FAIL ...` line per check.
 #
 # TRIGGER
 #   Manual only (workflow_dispatch). Inputs:
@@ -244,80 +228,15 @@ jobs:
           echo '--- outputs after pipeline ---'
           ls -la site/data data/processed
       - name: Validate outputs
+        # Delegates to src/validate_outputs.py -- see the header comment.
+        # Never inline a guessed schema here.
         env:
           PERIOD: ${{ needs.discover.outputs.period }}
           PRODUCT: ${{ needs.discover.outputs.product }}
         run: |
-          python3 - <<'PY'
-          import csv, json, os, pathlib, sys
-          period, product = os.environ['PERIOD'], os.environ['PRODUCT']
-          problems = []
-          def check(cond, msg):
-              print(('OK  ' if cond else 'FAIL') + ' ' + msg)
-              if not cond:
-                  problems.append(msg)
-          def is_num(v):
-              return isinstance(v, (int, float)) and not isinstance(v, bool)
-          latest = pathlib.Path('site/data/latest.json')
-          check(latest.exists(), 'site/data/latest.json exists')
-          if latest.exists():
-              data = json.loads(latest.read_text())
-              check(data.get('period') == period,
-                    f"latest.json period == {period} (got {data.get('period')})")
-              check(data.get('product') == product,
-                    f"latest.json product == {product} (got {data.get('product')})")
-              national = data.get('national') or {}
-              check(is_num(national.get('index')),
-                    'latest.json national.index is numeric')
-              check(is_num(national.get('valid_pixel_fraction')),
-                    'latest.json national.valid_pixel_fraction is numeric')
-              govs = data.get('governorates') or []
-              check(len(govs) > 0, 'latest.json governorates is non-empty')
-              check(all(is_num(g.get('index')) for g in govs),
-                    'every governorate index is numeric')
-              print('national:', json.dumps(national))
-          series = pathlib.Path('site/data/series.csv')
-          check(series.exists(), 'site/data/series.csv exists')
-          if series.exists():
-              with series.open(newline='') as fh:
-                  rows = list(csv.DictReader(fh))
-              periods = [row['period'] for row in rows]
-              check(period in periods, f'series.csv contains period {period}')
-              check(len(periods) == len(set(periods)),
-                    'series.csv periods are unique (one row per period)')
-              check(all(row.get('national_index') not in (None, '')
-                        for row in rows),
-                    'series.csv national_index is populated')
-          geo = pathlib.Path('site/data/governorates.geojson')
-          check(geo.exists(), 'site/data/governorates.geojson exists')
-          if geo.exists():
-              fc = json.loads(geo.read_text())
-              check(fc.get('type') == 'FeatureCollection'
-                    and len(fc.get('features') or []) > 0,
-                    'governorates.geojson is a non-empty FeatureCollection')
-          cities = pathlib.Path('site/data/cities.json')
-          check(cities.exists(), 'site/data/cities.json exists')
-          if cities.exists():
-              payload = json.loads(cities.read_text())
-              check(payload.get('period') == period,
-                    f"cities.json period == {period} (got {payload.get('period')})")
-              check(len(payload.get('cities') or []) > 0,
-                    'cities.json cities is non-empty')
-          for name in ('aggregates.jsonl', 'governorates.csv', 'cities.csv',
-                       'summary.json'):
-              path = pathlib.Path('data/processed') / name
-              check(path.exists(), f'data/processed/{name} exists')
-          agg = pathlib.Path('data/processed/aggregates.jsonl')
-          if agg.exists():
-              records = [json.loads(line) for line in agg.read_text().splitlines()
-                         if line.strip()]
-              check(any(r.get('period') == period for r in records),
-                    f'aggregates.jsonl contains period {period}')
-          if problems:
-              print(f'\n{len(problems)} validation problem(s)')
-              sys.exit(1)
-          print('\nAll output checks passed.')
-          PY
+          python3 src/validate_outputs.py site/data \
+            --period "$PERIOD" --product "$PRODUCT" \
+            --processed data/processed
       - name: Guard against shrinking the published data
         # The pipeline rewrites site/data and data/processed from the
         # aggregate store. If a run ever produced FEWER periods or
