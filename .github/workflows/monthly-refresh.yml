@@ -1,19 +1,34 @@
-# Activate by copying this file to .github/workflows/monthly-refresh.yml
-# (kept in docs/ because the push token lacks the `workflow` scope).
+# Monthly Black Marble refresh for the Syrian Night Lighting Indicator.
 #
-# Manual-only until proven end-to-end; then add:
-#   schedule:
-#     - cron: '17 5 12 * *'   # 05:17 UTC on the 12th of each month
+# WHERE THIS FILE BELONGS
+#   Copy to:  .github/workflows/monthly-refresh.yml
+#   It lives in docs/workflows/ because the automation token that maintains
+#   this repo lacks the `workflow` scope and cannot push workflow files.
+#   A human with repo admin access must copy it over once. After that,
+#   edit the copy in .github/workflows/ (and mirror changes back here).
 #
-# Requires repository secret EARTHDATA_TOKEN (NASA Earthdata bearer token).
+# WHAT IT DOES (4 jobs)
+#   discover  Resolve the target month (default: latest complete month),
+#             skip the whole run if that month is already published.
+#   ingest    Download the VNP46A3 tiles, compute zonal stats, rebuild the
+#             index and site data (src/pipeline.py monthly). This is the
+#             long job; it uploads site/data + data/processed as an artifact.
+#   publish   Commit the refreshed outputs to main. Kept separate so the
+#             long ingest job never holds push credentials longer than needed
+#             and so a failed publish can be retried without re-downloading.
+#   alert     On any failure, open (or comment on) a GitHub issue.
 #
-# Four jobs so no single runner holds everything and a rerun can reuse the
-# download artifact:
-#   1. plan      -- resolve target month, skip if already published
-#   2. download  -- VNP46A3 monthly tiles for Syria (+ YoY month)
-#   3. process   -- pipeline monthly (zonal stats, index, site data)
-#   4. publish   -- commit site/data + data/processed to main
-#   5. notify    -- open/comment a GitHub issue on failure
+# SCHEDULING
+#   Manual-only for now (workflow_dispatch). Once a manual run has succeeded
+#   end-to-end, enable the schedule below by uncommenting it in the copy:
+#     schedule:
+#       - cron: '17 5 12 * *'   # 05:17 UTC on the 12th; VNP46A3 month M is
+#                               # normally published by ~the 10th of M+1.
+#
+# SECRET REQUIRED
+#   EARTHDATA_TOKEN  NASA Earthdata Login bearer token, stored as a
+#                    repository secret (Settings > Secrets and variables >
+#                    Actions). Never commit it; it is only read from secrets.
 name: monthly-refresh
 
 on:
@@ -30,8 +45,7 @@ on:
         default: false
 
 permissions:
-  contents: write
-  issues: write
+  contents: read
 
 concurrency:
   group: monthly-refresh
@@ -41,15 +55,12 @@ env:
   PIP_DISABLE_PIP_VERSION_CHECK: '1'
 
 jobs:
-  plan:
+  discover:
+    name: Resolve target month
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
       target_month: ${{ steps.plan.outputs.target_month }}
-      start: ${{ steps.plan.outputs.start }}
-      end: ${{ steps.plan.outputs.end }}
-      yoy_start: ${{ steps.plan.outputs.yoy_start }}
-      yoy_end: ${{ steps.plan.outputs.yoy_end }}
       should_run: ${{ steps.plan.outputs.should_run }}
     steps:
       - uses: actions/checkout@v4
@@ -59,7 +70,7 @@ jobs:
           INPUT_FORCE: ${{ inputs.force }}
         run: |
           python3 - <<'PY'
-          import calendar, datetime as dt, json, os, pathlib, re
+          import datetime as dt, json, os, pathlib, re
           target = (os.environ.get('INPUT_TARGET_MONTH') or '').strip()
           force = (os.environ.get('INPUT_FORCE') or '').strip().lower() == 'true'
           if target:
@@ -69,11 +80,6 @@ jobs:
               today = dt.datetime.now(dt.timezone.utc).date()
               prev = today.replace(day=1) - dt.timedelta(days=1)
               target = f'{prev.year:04d}-{prev.month:02d}'
-          y, m = map(int, target.split('-'))
-          start = f'{target}-01'
-          end = f'{target}-{calendar.monthrange(y, m)[1]:02d}'
-          yoy_start = f'{y-1:04d}-{m:02d}-01'
-          yoy_end = f'{y-1:04d}-{m:02d}-{calendar.monthrange(y-1, m)[1]:02d}'
           published = False
           p = pathlib.Path('site/data/latest.json')
           if p.exists():
@@ -82,26 +88,23 @@ jobs:
               except Exception:
                   published = False
           should = force or not published
-          print(f'target={target} {start}..{end} yoy={yoy_start}..{yoy_end} '
-                f'published={published} force={force} should_run={should}')
+          print(f'target={target} published={published} force={force} should_run={should}')
           with open(os.environ['GITHUB_OUTPUT'], 'a') as fh:
-              fh.write(f'target_month={target}\nstart={start}\nend={end}\n'
-                       f'yoy_start={yoy_start}\nyoy_end={yoy_end}\n'
-                       f'should_run={str(should).lower()}\n')
+              fh.write(f'target_month={target}\nshould_run={str(should).lower()}\n')
           with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as fh:
-              fh.write(f'## Monthly refresh plan\n\n- Target month: `{target}` '
-                       f'({start} to {end})\n- YoY month: {yoy_start} to {yoy_end}\n'
+              fh.write(f'## Monthly refresh plan\n\n- Target month: `{target}`\n'
                        f'- Already published: `{published}`\n- Force: `{force}`\n'
                        f'- Will refresh: `{should}`\n')
           PY
       - if: steps.plan.outputs.should_run != 'true'
-        run: echo "Target month ${{ steps.plan.outputs.target_month }} already published; nothing to do (force=true to rebuild)."
+        run: echo "Target month ${{ steps.plan.outputs.target_month }} already published; nothing to do (re-run with force=true to rebuild)."
 
-  download:
-    needs: plan
-    if: needs.plan.outputs.should_run == 'true'
+  ingest:
+    name: Download, process and validate
+    needs: discover
+    if: needs.discover.outputs.should_run == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -119,67 +122,26 @@ jobs:
             exit 1
           fi
           echo "EARTHDATA_TOKEN is set."
-      - name: Download VNP46A3 tiles (target + YoY month)
-        env:
-          EARTHDATA_TOKEN: ${{ secrets.EARTHDATA_TOKEN }}
-        run: |
-          # pipeline.py's `download` subcommand is a raw granule fetcher:
-          # --bbox W S E N --date YYYY-MM (repeatable) --out DIR.
-          # Syria bbox comes from src/config.py (lon 35.7-42.4, lat 32.0-37.3).
-          python3 src/pipeline.py download \
-            --bbox 35.7 32.0 42.4 37.3 \
-            --date "${{ needs.plan.outputs.target_month }}" \
-            --out data/raw
-          python3 src/pipeline.py download \
-            --bbox 35.7 32.0 42.4 37.3 \
-            --date "${{ needs.plan.outputs.yoy_start }}" \
-            --out data/raw || true
-          # YoY date above is YYYY-MM-01; if the CLI rejects that format the
-          # monthly step below still fetches what it needs itself.
-          find data/raw -type f | sort | head -100
-          du -sh data/raw || true
-      - uses: actions/upload-artifact@v4
-        with:
-          name: raw-tiles-${{ needs.plan.outputs.target_month }}
-          path: data/raw
-          retention-days: 14
-          if-no-files-found: warn
-
-  process:
-    needs: [plan, download]
-    runs-on: ubuntu-latest
-    timeout-minutes: 180
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-          cache: pip
-          cache-dependency-path: requirements.txt
-      - run: python -m pip install -r requirements.txt
-      - uses: actions/download-artifact@v4
-        with:
-          name: raw-tiles-${{ needs.plan.outputs.target_month }}
-          path: data/raw
-        continue-on-error: true
       - name: Run monthly pipeline
         env:
           EARTHDATA_TOKEN: ${{ secrets.EARTHDATA_TOKEN }}
         run: |
-          # `monthly` is the end-to-end entry point: it downloads any missing
-          # tiles itself (hence the token here too), computes zonal stats,
-          # rebuilds the index and rewrites site/data.
+          # The pipeline downloads any missing VNP46A3 tiles itself, computes
+          # governorate/city zonal stats, rebuilds the headline index and
+          # rewrites site/data. It is the only entry point; there is no
+          # separate download subcommand.
           python3 src/pipeline.py monthly \
-            --month "${{ needs.plan.outputs.target_month }}"
+            --month "${{ needs.discover.outputs.target_month }}"
       - name: Validate outputs
         run: |
           python3 - <<'PY'
           import csv, json, pathlib, sys
-          target = '${{ needs.plan.outputs.target_month }}'
+          target = '${{ needs.discover.outputs.target_month }}'
           problems = []
           def check(cond, msg):
               print(('OK  ' if cond else 'FAIL') + ' ' + msg)
-              if not cond: problems.append(msg)
+              if not cond:
+                  problems.append(msg)
           latest = pathlib.Path('site/data/latest.json')
           check(latest.exists(), 'site/data/latest.json exists')
           if latest.exists():
@@ -210,7 +172,7 @@ jobs:
       - run: python -m pytest -q
       - uses: actions/upload-artifact@v4
         with:
-          name: processed-${{ needs.plan.outputs.target_month }}
+          name: refreshed-${{ needs.discover.outputs.target_month }}
           path: |
             site/data
             data/processed
@@ -218,7 +180,8 @@ jobs:
           if-no-files-found: error
 
   publish:
-    needs: [plan, process]
+    name: Commit refreshed data
+    needs: [discover, ingest]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -229,8 +192,8 @@ jobs:
           ref: main
       - uses: actions/download-artifact@v4
         with:
-          name: processed-${{ needs.plan.outputs.target_month }}
-      - name: Commit refreshed data
+          name: refreshed-${{ needs.discover.outputs.target_month }}
+      - name: Commit and push
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
@@ -238,15 +201,16 @@ jobs:
           if git diff --cached --quiet; then
             echo 'No changes to commit.'
           else
-            git commit -m "data: monthly refresh for ${{ needs.plan.outputs.target_month }}"
+            git commit -m "data: monthly refresh for ${{ needs.discover.outputs.target_month }}"
             git push origin HEAD:main
           fi
       - run: |
-          echo "- Published: \`${{ needs.plan.outputs.target_month }}\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Published month: \`${{ needs.discover.outputs.target_month }}\`" >> "$GITHUB_STEP_SUMMARY"
           echo "- Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" >> "$GITHUB_STEP_SUMMARY"
 
-  notify:
-    needs: [plan, download, process, publish]
+  alert:
+    name: Open issue on failure
+    needs: [discover, ingest, publish]
     if: failure()
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -257,9 +221,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          title="Monthly refresh failed for ${{ needs.plan.outputs.target_month || 'unknown month' }}"
+          title="Monthly refresh failed for ${{ needs.discover.outputs.target_month || 'unknown month' }}"
           run_url="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
-          body=$(printf 'The monthly-refresh workflow failed.\n\n- Target month: %s\n- Run: %s\n- Trigger: %s\n\nCommon causes: composite not published yet, EARTHDATA_TOKEN expired, upstream schema change. Fix and re-run manually (force=true if partially published).' "${{ needs.plan.outputs.target_month || 'unknown (planning failed)' }}" "$run_url" "${{ github.event_name }}")
+          body=$(printf 'The monthly-refresh workflow failed.\n\n- Target month: %s\n- Run: %s\n- Trigger: %s\n\nCommon causes: the VNP46A3 composite is not published yet, EARTHDATA_TOKEN expired, or an upstream schema change. Fix and re-run manually (force=true if partially published).' "${{ needs.discover.outputs.target_month || 'unknown (discover failed)' }}" "$run_url" "${{ github.event_name }}")
           existing=$(gh issue list --repo "$GH_REPO" --state open --search "in:title $title" --json number --jq '.[0].number // empty')
           if [ -n "$existing" ]; then
             gh issue comment "$existing" --repo "$GH_REPO" --body "Failed again: $run_url"
