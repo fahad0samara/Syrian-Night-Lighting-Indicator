@@ -1,44 +1,60 @@
-# =============================================================================
+# =====================================================================
 # monthly-refresh -- Syrian Night Lighting Indicator
-# =============================================================================
+# =====================================================================
 #
 # WHERE THIS FILE BELONGS
 #   .github/workflows/monthly-refresh.yml
-#   It is kept in docs/workflows/ because the token that pushes this repo
-#   does not have the `workflow` scope. Copy it into place once (web UI or a
-#   token with workflow scope); after that, keep the two copies in sync.
+#   It is kept in docs/workflows/ because the token that pushes this
+#   repo does not have the `workflow` scope. Copy it into place once
+#   (web UI, or a token with workflow scope); after that, keep the two
+#   copies in sync.
 #
 # WHAT IT DOES
 #   Refreshes the night-lights indicator for one month from NASA Black
-#   Marble (VNP46A3 monthly composites) and commits the rebuilt outputs:
-#     site/data/*         (series.csv, latest.json, governorates.geojson,
-#                          cities.json -- consumed by the static site)
-#     data/processed/*    (per-governorate / per-city monthly aggregates)
+#   Marble monthly composites and commits the rebuilt outputs:
+#     site/data/*       series.csv, latest.json, governorates.geojson,
+#                       cities.json (consumed by the static site)
+#     data/processed/*  per-governorate / per-city monthly aggregates
 #   Raw tiles (data/raw/) are never committed.
 #
 # JOBS (in order)
-#   discover  Resolve the target period and skip the run if that period is
-#             already published (unless force=true).
-#   ingest    Install deps, run the pipeline for the period, validate the
-#             outputs, run the test suite, upload outputs as an artifact.
+#   discover  Resolve the target period and skip the run if that period
+#             is already published (unless force=true).
+#   ingest    Install dependencies (including h5py, see below), run the
+#             pipeline for the period, validate the outputs, run the
+#             test suite, upload outputs as an artifact.
 #   publish   Download the artifact and commit it to main.
 #   alert     On any failure, open or update a GitHub issue.
+#
+# WHY h5py IS INSTALLED SEPARATELY IN ingest
+#   h5py is deliberately NOT in requirements.txt: the core pipeline and
+#   the whole test suite run without it (granule reading is isolated in
+#   src/granules.py and the tests use fixtures). Only reading real
+#   HDF-EOS5 granules needs it, which only happens in this job. Adding
+#   it to requirements.txt would make every CI run and every local
+#   install pay for a large binary wheel it never uses. So the ingest
+#   job installs it explicitly, on top of requirements.txt. If this
+#   step is removed, the pipeline fails with:
+#     {"error": "cannot read <granule>.h5: h5py is not installed; ..."}
 #
 # TRIGGER
 #   Manual only (workflow_dispatch). Inputs:
 #     period   YYYY-MM, blank = latest complete month (UTC)
 #     product  Black Marble product id, default VNP46A3
+#              (VJ146A3 = NOAA-21, VNP46A3 = Suomi NPP)
 #     force    re-run even if the period is already published
-#   Once a manual run succeeds end-to-end, enable the schedule by adding:
+#   Once a manual run succeeds end-to-end, enable the schedule by
+#   adding under `on:`:
 #       schedule:
-#         - cron: '17 5 12 * *'  # 05:17 UTC on the 12th; month M composites
-#                                # are normally published by ~the 10th of M+1
+#         - cron: '17 5 12 * *'  # 05:17 UTC on the 12th; month M
+#                                # composites are normally published
+#                                # by ~the 10th of M+1
 #
 # SECRET REQUIRED
 #   EARTHDATA_TOKEN -- NASA Earthdata Login bearer token, stored as a
 #   repository secret (Settings > Secrets and variables > Actions).
 #   The pipeline reads it from the environment; it is never committed.
-# =============================================================================
+# =====================================================================
 
 name: monthly-refresh
 
@@ -51,7 +67,7 @@ on:
         type: string
         default: ''
       product:
-        description: 'Black Marble product'
+        description: 'Black Marble product (VNP46A3 or VJ146A3)'
         required: false
         type: string
         default: 'VNP46A3'
@@ -122,8 +138,8 @@ jobs:
           PY
       - if: steps.plan.outputs.should_run != 'true'
         run: >-
-          echo "Period ${{ steps.plan.outputs.period }} is already published;
-          nothing to do. Re-run with force=true to rebuild it."
+          echo "Period ${{ steps.plan.outputs.period }} is already
+          published; nothing to do. Re-run with force=true to rebuild it."
 
   ingest:
     name: Download, process and validate
@@ -140,6 +156,12 @@ jobs:
           cache-dependency-path: requirements.txt
       - name: Install dependencies
         run: python -m pip install -r requirements.txt
+      - name: Install h5py (ingest job only)
+        # Not in requirements.txt on purpose -- see the header comment.
+        # Only this job reads real HDF-EOS5 granules. Keep the pin loose
+        # (>=3.10) so a new CPython does not break on an exact version;
+        # wheels are published for every supported Python.
+        run: python -m pip install 'h5py>=3.10'
       - name: Check EARTHDATA_TOKEN is set
         env:
           EARTHDATA_TOKEN: ${{ secrets.EARTHDATA_TOKEN }}
@@ -155,11 +177,12 @@ jobs:
           INPUT_PERIOD: ${{ needs.discover.outputs.period }}
           INPUT_PRODUCT: ${{ needs.discover.outputs.product }}
         run: |
-          # src/pipeline.py monthly is the single end-to-end entry point:
-          # it downloads any missing tiles, computes zonal statistics,
-          # rebuilds the index and rewrites site/data + data/processed.
-          # --period / --product are only passed when set, so the pipeline's
-          # own defaults (latest complete month, VNP46A3) apply otherwise.
+          # src/pipeline.py monthly is the single end-to-end entry
+          # point: it downloads any missing tiles, computes zonal
+          # statistics, rebuilds the index and rewrites site/data +
+          # data/processed. --period / --product are only passed when
+          # set, so the pipeline's own defaults (latest complete
+          # month, VNP46A3) apply otherwise.
           python3 src/pipeline.py monthly \
             ${INPUT_PERIOD:+--period "$INPUT_PERIOD"} \
             ${INPUT_PRODUCT:+--product "$INPUT_PRODUCT"}
