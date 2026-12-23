@@ -1,9 +1,18 @@
 {
-  "generated_at": "2026-12-23T19:50:39Z",
-  "period": "2026-10",
+  "generated_at": "2026-12-23T19:57:28Z",
+  "period": "2026-11",
   "product": "VJ146A3",
   "layer": "AllAngle_Composite_Snow_Free",
   "layer_role": "main",
+  "attribution": {
+    "acknowledgement": "Nighttime-light inputs are from NASA Black Marble VJ146A3 version 2.0, obtained from the NASA Level 1 and Atmosphere Archive and Distribution System Distributed Active Archive Center (LAADS DAAC) via NASA Earthdata. LAADS DAAC data are openly shared without restriction on subsequent use or redistribution; acknowledgement and citation are requested. Governorate aggregation, indicator calculations and interpretation are by this project and are not NASA products. Acknowledgement does not imply NASA endorsement.",
+    "product": "VJ146A3",
+    "version": "2.0",
+    "provider": "NASA Earthdata / LAADS DAAC",
+    "doi": "10.5067/VIIRS/VJ146A3.002",
+    "citation": "NASA VIIRS Land Science Investigator-led Processing System. (2025). VIIRS/JPSS1 Lunar BRDF-Adjusted Nighttime Lights Monthly L3 Global 15 arc second Linear Lat Lon Grid [Dataset]. NASA Level 1 and Atmosphere Archive and Distribution System Distributed Active Archive Center. https://doi.org/10.5067/VIIRS/VJ146A3.002",
+    "terms": "Openly shared without restriction; acknowledgement and citation requested"
+  },
   "note": "Governorate label points (largest-ring centroids) for map labelling; not city locations or city measurements.",
   "cities": [
     {
@@ -14,8 +23,8 @@
       "lon": 36.27808,
       "lat": 33.51569,
       "point_type": "governorate_label_point_centroid",
-      "period": "2026-10",
-      "sol": 4197.6115290753905,
+      "period": "2026-11",
+      "sol": 3974.886324147336,
       "status": "ok"
     },
     {
@@ -26,8 +35,8 @@
       "lon": 37.64082,
       "lat": 36.22146,
       "point_type": "governorate_label_point_centroid",
-      "period": "2026-10",
-      "sol": 15070.275304018882,
+      "period": "2026-11",
+      "sol": 13080.432048984203,
       "status": "ok"
     },
     {
@@ -38,8 +47,8 @@
       "lon": 37.38346,
       "lat": 33.49311,
       "point_type": "governorate_label_point_centroid",
-      "period": "2026-10",
-      "sol": 15301.118938909996,
+      "period": "2026-11",
+      "sol": 12158.783717293034,
       "status": "ok"
     },
     {
@@ -50,8 +59,8 @@
       "lon": 38.36246,
       "lat": 34.47615,
       "point_type": "governorate_label_point_centroid",
-      "period": "2026-10",
-      "sol": 5073.382827139678,
+      "period": "2026-11",
+      "sol": 6062.722461547286,
       "status": "ok"
     },
     {
@@ -62,8 +71,8 @@
       "lon": 37.21228,
       "lat": 35.22092,
       "point_type": "governorate_label_point_centroid",
-      "period": "2026-10",
-      "sol": 5125.289546661557,
+      "period": "2026-11",
+      "sol": 3922.452405828531,
       "status": "ok"
     },
     {
@@ -74,8 +83,8 @@
       "lon": 36.02595,
       "lat": 35.57484,
       "point_type": "governorate_label_point_centroid",
-      "period": "2026-10",
-      "sol": 1684.8080160245008,
+      "period": "2026-11",
+      "sol": 1433.2134433285928,
       "status": "ok"
     },
     {
@@ -86,8 +95,8 @@
       "lon": 36.67949,
       "lat": 35.78764,
       "point_type": "governorate_label_point_centroid",
-      "period": "2026-10",
-      "sol": 4735.154460093551,
+      "period": "2026-11",
+      "sol": 4736.696165362612,
       "status": "ok"
     },
     {
@@ -98,8 +107,8 @@
       "lon": 40.90155,
       "lat": 36.49512,
       "point_type": "governorate_label_point_centroid",
-      "period": "2026-10",
-      "sol": 3850.2399809908256,
+      "period": "2026-11",
+      "sol": 3138.288436376486,
       "status": "ok"
     },
     {
@@ -110,8 +119,8 @@
       "lon": 40.31682,
       "lat": 35.14445,
       "point_type": "governorate_label_point_centroid",
-      "period": "2026-10",
-      "sol": 2613.601804365657,
+      "period": "2026-11",
+      "sol": 2574.4269908259344,
       "status": "ok"
     },
     {
@@ -122,8 +131,8 @@
       "lon": 36.07424,
       "lat": 34.95722,
       "point_type": "governorate_label_point_centroid",
-      "period": "2026-10",
-      "sol": 1751.7095275558818,
+      "period": "2026-11",
+      "sol": 1835.398416390847,
       "status": "ok"
     },
     {
@@ -134,8 +143,8 @@
       "lon": 38.99464,
       "lat": 36.01259,
       "point_type": "governorate_label_point_centroid",
-      "period": "2026-10",
-      "sol": 6822.421313371158,
+      "period": "2026-11",
+      "sol": 5634.937750526261,
       "status": "ok"
     },
     {
@@ -146,8 +155,8 @@
       "lon": 36.22287,
       "lat": 32.85265,
       "point_type": "governorate_label_point_centroid",
-      "period": "2026-10",
-      "sol": 6083.015586016119,
+      "period": "2026-11",
+      "sol": 4727.401124818344,
       "status": "ok"
     },
     {
@@ -158,8 +167,8 @@
       "lon": 36.84624,
       "lat": 32.74792,
       "point_type": "governorate_label_point_centroid",
-      "period": "2026-10",
-      "sol": 702.4901683376625,
+      "period": "2026-11",
+      "sol": 561.7099032908816,
       "status": "ok"
     },
     {
@@ -170,8 +179,8 @@
       "lon": 35.79294,
       "lat": 33.04403,
       "point_type": "governorate_label_point_centroid",
-      "period": "2026-10",
-      "sol": 3714.78947958329,
+      "period": "2026-11",
+      "sol": 3542.346331334766,
       "status": "ok"
     }
   ]

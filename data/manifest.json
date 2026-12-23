@@ -1,14 +1,15 @@
 {
   "schema_version": 1,
   "dataset": "syrian-night-lighting-indicator",
-  "generated_at": "2026-12-23T19:50:40+00:00",
-  "file_count": 8,
-  "total_bytes": 223255,
-  "total_records": 60,
+  "generated_at": "2026-12-23T19:57:29+00:00",
+  "file_count": 12,
+  "total_bytes": 387926,
+  "total_records": 90,
   "periods": [
-    "2026-10"
+    "2026-10",
+    "2026-11"
   ],
-  "latest_period": "2026-10",
+  "latest_period": "2026-11",
   "files": [
     {
       "path": "monthly/2026-10_VJ146A3_AllAngle_Composite_Snow_Free_governorates.csv",
@@ -61,6 +62,32 @@
       "sha256": "bb663bde7ca3279c700a6e3aa89a5efdc1067827759f353eb308154996bd8f40",
       "size_bytes": 14657,
       "period": "2026-10"
+    },
+    {
+      "path": "monthly/2026-11_VJ146A3_AllAngle_Composite_Snow_Free_governorates.csv",
+      "sha256": "bf7a4eafca4a8e38fd70e9d5ea8d0b687a7a07937acfbd5523bfcc86a435f393",
+      "size_bytes": 11491,
+      "record_count": 15,
+      "period": "2026-11"
+    },
+    {
+      "path": "monthly/2026-11_VJ146A3_AllAngle_Composite_Snow_Free_governorates.json",
+      "sha256": "d859996dfcbd67b22c9a113a3c1932a748afd222229133ea81ea37e557824e8c",
+      "size_bytes": 86751,
+      "record_count": 15,
+      "period": "2026-11"
+    },
+    {
+      "path": "monthly/2026-11_VJ146A3_AllAngle_Composite_Snow_Free_manifest.json",
+      "sha256": "33f71379bccdcab39e344d6fa09668a8332f27fe0c543d3d13775fe3e6552d30",
+      "size_bytes": 3033,
+      "period": "2026-11"
+    },
+    {
+      "path": "monthly/2026-11_VJ146A3_AllAngle_Composite_Snow_Free_provenance.json",
+      "sha256": "99bdd116b27a43d06f14a33590bcee3359dd024d8f9c6d3b2813a6c06066eabb",
+      "size_bytes": 63396,
+      "period": "2026-11"
     }
   ]
 }
