@@ -110,17 +110,49 @@
 
 ## النسبة والترخيص
 
-> **عناصر نائبة — تُستكمل وتُعتمد قبل أي نشر، ولا تُعدّ سارية بعد.**
+### إسناد NASA (acknowledgment + citation)
 
-- **نسبة البيانات**: [يُستكمل: نص الاستشهاد الرسمي بـ NASA Black Marble /
-  LAADS DAAC عند أول سحب فعلي، وفق سياسة NASA للبيانات المفتوحة التي
-  تشجع الاستشهاد بالمصدر؛ ونص نسبة EOG وGGFR إن استُخدما فعلاً؛ ونسبة
-  مصدر الحدود الإدارية بحسب [`docs/boundaries.md`](docs/boundaries.md).]
-- **ترخيص البيانات المشتقة**: [يُحسم قبل النشر: ترخيص المجمّعات المشتقة
-  بما يتوافق مع شروط المصادر المستخدمة فعلياً — بيانات EOG كثير منها
-  CC BY 4.0، وبيانات NASA مفتوحة بلا قيود مع الاستشهاد.]
-- **ترخيص الكود**: [يُحسم قبل النشر ويُحفظ في ملف `LICENSE` في جذر
-  المشروع؛ لا ملف ترخيص بعد.]
+يعتمد هذا المؤشر على بيانات إضاءة ليلية شهرية من منتج NASA Black Marble
+**VJ146A3 v2** (NOAA-20/JPSS1)، التي حُصل عليها من NASA Level 1 and
+Atmosphere Archive and Distribution System Distributed Active Archive Center
+(LAADS DAAC) عبر NASA Earthdata. بيانات LAADS DAAC متاحة للمشاركة المفتوحة
+دون قيود على الاستخدام اللاحق أو إعادة التوزيع، مع طلب الإقرار والاقتباس
+(acknowledgment and citation). التجميع على مستوى المحافظة والحسابات
+والتفسيرات المعروضة هنا من عمل المشروع وليست منتجاً من NASA، ولا تعني
+نسبة المصدر أن NASA تؤيد هذا المؤشر أو نتائجه.
+
+> NASA VIIRS Land Science Investigator-led Processing System. (2025).
+> *VIIRS/JPSS1 Lunar BRDF-Adjusted Nighttime Lights Monthly L3 Global
+> 15 arc second Linear Lat Lon Grid* [Dataset]. NASA Level 1 and Atmosphere
+> Archive and Distribution System Distributed Active Archive Center.
+> https://doi.org/10.5067/VIIRS/VJ146A3.002
+
+إن استُخدم منتج **VNP46A3 v2** (Suomi-NPP) في أي سلسلة، يُقتبس أيضاً:
+https://doi.org/10.5067/VIIRS/VNP46A3.002 — الاقتباس دائماً للمنتج
+والإصدار اللذين دخلا الحساب فعلاً، لا لمنتج مشابه. يرافق هذا الإسناد
+مخرجات البيانات الوصفية التي يولّدها `src/pipeline.py`
+(`attribution` في latest.json وcities.json وgovernorates.geojson،
+وعمودا `source_doi`/`source_citation` في series.csv).
+
+مصادر أخرى مستخدمة فعلاً وتسافر نسبتها مع المخرجات: حدود المحافظات
+OCHA COD-AB عبر HDX (انظر [`docs/boundaries.md`](docs/boundaries.md))،
+ومواقع شعلة الغاز OGIM (EDF/MethaneSAT، CC BY 4.0) لحجب الشعلة.
+لا تُنسب مصادر غير مستخدمة (EOG/GGFR) ما لم تدخل الحساب فعلاً.
+
+### ترخيص المشروع — قرار لم يُحسم بعد
+
+لا يوجد ملف `LICENSE` بعد، ولم يُختر ترخيص نيابة عن صاحب المشروع.
+الخيارات الموثقة لقرار Fahad في
+[`docs/licensing-attribution.md`](docs/licensing-attribution.md) §7:
+
+- **الكود:** (أ) MIT (المقترح، كما في مشروع المطار)؛ (ب) Apache-2.0؛
+  (ج) بلا ترخيص مفتوح (كل الحقوق محفوظة) مع التصريح بذلك.
+- **المجمّعات/الوثائق المشتقة:** (أ) CC BY 4.0 لمساهمة المشروع فقط
+  (المقترح، كما في مشروع المطار)؛ (ب) CC0 لمساهمتنا؛
+  (ج) بلا ترخيص مفتوح. في كل حال يبقى إسناد NASA/OCHA/OGIM واجباً،
+  ولا يمنح أي ترخيص للمشروع حقاً إضافياً في البيانات الأصلية.
+- **حامل الحقوق والسنة** في ملف الترخيص عند إنشائه: يقررهما Fahad حرفياً.
+
 - مرجع القرارات أعلاه وسياقها: [`docs/product.md`](docs/product.md)،
   ووثيقتا المنهجية ([`docs/methodology.md`](docs/methodology.md))
   والترخيص/النسبة ([`docs/licensing-attribution.md`](docs/licensing-attribution.md))،
