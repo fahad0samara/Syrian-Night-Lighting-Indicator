@@ -1,139 +1,123 @@
-/* مؤشر الإضاءة الليلية — سوريا | نموذج داخلي تجريبي
-   بيانات تجريبية للتصميم فقط — ليست قياسات.
-   كل الفئات والمنحنيات هنا مولّدة توضيحيًا لاختبار الواجهة،
-   ولا تصف أي محافظة ولا ترتّبها ولا تقابل فترات زمنية حقيقية.
-   تبديل «النمط التوضيحي» يعيد توزيع الفئات عمدًا تأكيدًا أنها تعيين تصميمي. */
+/* مؤشر الإضاءة الليلية — سوريا | غير منشور بعد
+   كل الأرقام تُقرأ من data/latest.json عند فتح الصفحة؛ لا قيم مولّدة ولا بديلة.
+   القيمة المحجوبة (null) تُعرض محجوبة بسببها، لا صفرًا ولا فراغًا.
+   شعلة الغاز غير محجوبة ما لم يقل ملف البيانات غير ذلك، والتحذير يرافق كل رقم. */
 "use strict";
 
-/* col: ١ = أقصى الشرق (يمين الشاشة في RTL) … ٧ = أقصى الغرب (الساحل)
-   row: ١ = الشمال … ٧ = الجنوب. مواقع تقريبية لخريطة تخطيطية فقط، ليست حدودًا. */
-const GOVERNORATES = [
-  { id: "damascus",   name: "دمشق",      region: "الجنوب — العاصمة",        col: 4, row: 6 },
-  { id: "rif",        name: "ريف دمشق",  region: "الجنوب",                  col: 5, row: 5 },
-  { id: "aleppo",     name: "حلب",       region: "الشمال",                  col: 6, row: 1 },
-  { id: "homs",       name: "حمص",       region: "الوسط",                   col: 5, row: 4 },
-  { id: "hama",       name: "حماة",      region: "الوسط",                   col: 6, row: 3 },
-  { id: "latakia",    name: "اللاذقية",  region: "الساحل",                  col: 7, row: 3 },
-  { id: "tartus",     name: "طرطوس",     region: "الساحل",                  col: 7, row: 4 },
-  { id: "idlib",      name: "إدلب",      region: "الشمال الغربي",           col: 7, row: 2 },
-  { id: "daraa",      name: "درعا",      region: "الجنوب",                  col: 6, row: 7 },
-  { id: "sweida",     name: "السويداء",  region: "الجنوب",                  col: 5, row: 7 },
-  { id: "quneitra",   name: "القنيطرة",  region: "الجنوب الغربي",           col: 7, row: 6 },
-  { id: "deir",       name: "دير الزور", region: "الشرق",                   col: 2, row: 3 },
-  { id: "raqqa",      name: "الرقة",     region: "الشمال الشرقي",           col: 3, row: 2 },
-  { id: "hasakah",    name: "الحسكة",    region: "الشمال الشرقي",           col: 1, row: 1 }
-];
-
-const PATTERNS = { a: "نمط أ", b: "نمط ب", c: "نمط ج" };
-/* دلالة لون ثنائية الاتجاه بروح NASA: ذهبي ازدياد، بنفسجي خفوت، منقوش غياب رصد */
-const CATEGORIES = {
-  up:      { label: "ازدياد توضيحي",            symbol: "▲", verdict: "تظهر ضمن فئة الازدياد التوضيحي (ذهبي)" },
-  stable:  { label: "بلا تغيّر واضح توضيحي",    symbol: "●", verdict: "تظهر ضمن فئة «بلا تغيّر واضح» التوضيحية" },
-  down:    { label: "خفوت توضيحي",              symbol: "▼", verdict: "تظهر ضمن فئة الخفوت التوضيحي (بنفسجي)" },
-  missing: { label: "غياب رصد توضيحي",          symbol: "▦", verdict: "تظهر ضمن فئة غياب الرصد التوضيحي (منقوش) — وغياب الرصد ليس ظلامًا" }
+/* مواقع المربعات التخطيطية فقط (ليست حدودًا)، مفتاحها رمز المحافظة في ملف البيانات.
+   col: ١ = أقصى الشرق (يمين الشاشة في RTL) … ٧ = أقصى الغرب (الساحل)، row: ١ = الشمال … ٧ = الجنوب. */
+const TILE_POS = {
+  SY01: { col: 4, row: 6 }, SY02: { col: 6, row: 1 }, SY03: { col: 5, row: 5 },
+  SY04: { col: 5, row: 4 }, SY05: { col: 6, row: 3 }, SY06: { col: 7, row: 3 },
+  SY07: { col: 7, row: 2 }, SY08: { col: 1, row: 1 }, SY09: { col: 2, row: 3 },
+  SY10: { col: 7, row: 4 }, SY11: { col: 3, row: 2 }, SY12: { col: 6, row: 7 },
+  SY13: { col: 5, row: 7 }, SY14: { col: 7, row: 6 }
 };
-const POINT_LABELS = ["ت١","ت٢","ت٣","ت٤","ت٥","ت٦","ت٧","ت٨","ت٩","ت١٠","ت١١","ت١٢"];
-const DEMO = "بيانات تجريبية للتصميم فقط — ليست قياسات";
-const BASELINE = 0.5; /* خط مرجعي لرسم الشكل فقط، بلا قيمة */
 
-const state = { govIndex: 0, pattern: "a", query: "" };
+const STATUS = {
+  ok:               { label: "صالحة للعرض", symbol: "●",
+                      verdict: "بياناتها صالحة للعرض في هذه الفترة" },
+  low_quality:      { label: "جودة منخفضة — تُقرأ بحذر", symbol: "◐",
+                      verdict: "بياناتها منخفضة الجودة في هذه الفترة، فرقمها يُقرأ بحذر" },
+  missing_coverage: { label: "محجوبة لنقص التغطية", symbol: "▦",
+                      verdict: "قيمتها محجوبة لنقص التغطية في هذه الفترة — والحجب ليس صفرًا ولا ظلامًا" }
+};
+const statusOf = (s) => STATUS[s] || { label: "حالة غير معروفة في ملف البيانات", symbol: "؟",
+                                       verdict: "حالتها غير معروفة في ملف البيانات" };
 
+const state = { data: null, govIndex: 0, query: "" };
 const $ = (id) => document.getElementById(id);
 const els = {
   select: $("gov-select"), search: $("gov-search"), tileMap: $("tile-map"),
-  list: $("gov-list"), listEmpty: $("list-empty"),
-  detailTitle: $("detail-title"), detailRegion: $("detail-region"),
+  list: $("gov-list"), listEmpty: $("list-empty"), listTag: $("list-tag"),
+  detailTitle: $("detail-title"), detailTag: $("detail-tag"),
   detailVerdict: $("detail-verdict"), detailText: $("detail-text"),
-  factCategory: $("fact-category"), factTrend: $("fact-trend"),
-  chart: $("chart"), chartTitle: $("chart-title"), chartPattern: $("chart-pattern"),
-  tooltip: $("chart-tooltip"), tableBody: $("chart-table-body"),
-  live: $("live-region"), toggleLabels: $("toggle-labels")
+  factStatus: $("fact-status"), factCoverage: $("fact-coverage"),
+  factTotal: $("fact-index-total"), factMean: $("fact-index-mean"),
+  factFlare: $("fact-flare"), factPeriod: $("fact-period"),
+  tableBody: $("data-table-body"), tableCaption: $("table-caption"),
+  live: $("live-region"), toggleLabels: $("toggle-labels"), loadError: $("load-error")
 };
 
-/* مولّد حتمي بسيط: نفس المدخلات تعطي نفس الشكل التوضيحي دائمًا.
-   القيم داخلية لرسم الشكل فقط ولا تُعرض رقميًا أبدًا. */
-function seeded(govIndex, pattern, salt) {
-  let seed = (govIndex + 1) * 7919 + pattern.charCodeAt(0) * 104729 + salt * 1299709;
-  return () => {
-    seed = (seed * 1103515245 + 12345) % 2147483648;
-    return seed / 2147483648;
-  };
-}
+const pct = (v) => (typeof v === "number" && isFinite(v)) ? (v * 100).toFixed(1) + "%" : "غير متاحة في ملف البيانات";
+const num = (v, digits) => (typeof v === "number" && isFinite(v))
+  ? v.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits })
+  : null;
+const withheld = (status) => status === "missing_coverage"
+  ? "محجوب لنقص التغطية — ليس صفرًا" : "محجوب في ملف البيانات — ليس صفرًا";
+const flareText = (masked) => masked === true
+  ? "محجوبة في هذا الإصدار"
+  : "غير محجوبة بعد — قد تتضمن الأرقام إضاءة حقول النفط والغاز";
 
-function pseudoSeries(govIndex, pattern) {
-  const next = seeded(govIndex, pattern, 1);
-  const drift = (next() - 0.5) * 0.62;
-  let v = 0.3 + next() * 0.4;
-  return POINT_LABELS.map(() => {
-    v += drift / POINT_LABELS.length + (next() - 0.5) * 0.3;
-    v = Math.min(0.92, Math.max(0.08, v));
-    return Math.min(0.94, Math.max(0.06, BASELINE + (v - BASELINE) * 1.55));
-  });
-}
+function renderNational() {
+  const d = state.data, n = d.national || {};
+  const govs = d.governorates || [];
+  const counts = { ok: 0, low_quality: 0, missing_coverage: 0 };
+  govs.forEach((g) => { if (g.status in counts) counts[g.status] += 1; });
 
-/* فجوة توضيحية واحدة في المنحنى: تُعرض فجوة ولا تُوصَل ولا تُملأ */
-function gapIndex(govIndex, pattern) {
-  const next = seeded(govIndex, pattern, 2);
-  return 3 + Math.floor(next() * 6); /* بين ت٤ وت٩ */
-}
+  $("badge-period").textContent = "الفترة: " + (d.period || "غير مذكورة في ملف البيانات");
+  $("badge-coverage").textContent = "التغطية الوطنية: " + pct(n.coverage_share);
+  $("badge-flare").textContent = "شعلة الغاز: " + (d.flare_masked === true ? "محجوبة" : "غير محجوبة بعد");
+  $("badge-generated").textContent = "توليد البيانات: " + (d.generated_at || "غير مذكور");
+  $("strip-text").textContent =
+    "الأرقام أدناه مجمّعات شهرية حقيقية للفترة " + (d.period || "غير المذكورة") +
+    " تُقرأ من ملف البيانات، لكن " +
+    (d.flare_masked === true ? "شعلة الغاز محجوبة في هذا الإصدار" : "شعلة الغاز غير محجوبة بعد") +
+    "، والقيم ناقصة التغطية محجوبة وليست صفرًا. لا تُستشهد بها كإصدار نهائي.";
 
-/* فئة المحافظة التوضيحية: تعيين تصميمي يتغيّر بتغيّر النمط،
-   فلا يصف المحافظة ولا يرتّبها مقابل غيرها. */
-function govCategory(govIndex, pattern) {
-  const next = seeded(govIndex, pattern, 3);
-  const r = next();
-  if (r < 0.16) return "missing";
-  if (r < 0.46) return "down";
-  if (r < 0.64) return "stable";
-  return "up";
-}
-
-function levelLabel(value) {
-  if (value >= BASELINE + 0.16) return "مرتفع توضيحي";
-  if (value <= BASELINE - 0.16) return "منخفض توضيحي";
-  return "قرب الخط المرجعي توضيحي";
-}
-
-function trendOf(series, gap) {
-  const valid = series.filter((_, i) => i !== gap);
-  const head = valid.slice(0, 4).reduce((a, b) => a + b, 0) / 4;
-  const tail = valid.slice(-4).reduce((a, b) => a + b, 0) / 4;
-  if (tail - head > 0.09) return "صاعد توضيحي ↗";
-  if (head - tail > 0.09) return "هابط توضيحي ↘";
-  return "مستقر نسبيًا توضيحي ←";
+  const nationalTotal = num(n.index_total, 0);
+  $("national-index").textContent = nationalTotal !== null
+    ? nationalTotal + " (مؤشر مرجّح بالمساحة)"
+    : withheld(n.status) + "؛ الحالة في ملف البيانات: " + statusOf(n.status).label;
+  $("national-coverage").textContent = pct(n.coverage_share) + " من المساحة رُصدت ببكسلات صالحة";
+  $("national-flare").textContent = flareText(d.flare_masked);
+  $("national-counts").textContent =
+    counts.ok + " صالحة · " + counts.low_quality + " جودة منخفضة · " +
+    counts.missing_coverage + " محجوبة لنقص التغطية (من " + govs.length + ")";
+  $("national-product").textContent = [d.product, d.layer].filter(Boolean).join(" / ") || "غير مذكور";
+  $("national-note").textContent =
+    "الفترة " + (d.period || "غير مذكورة") + " · التغطية الوطنية " + pct(n.coverage_share) +
+    (nationalTotal !== null ? "." : "، لذلك الرقم الوطني محجوب — ليس صفرًا.");
+  els.listTag.textContent = "الفترة " + (d.period || "غير مذكورة");
+  els.tableCaption.textContent =
+    "مجمّعات الفترة " + (d.period || "غير المذكورة") + " كما وردت في ملف البيانات؛ المحجوب ليس صفرًا، و" +
+    (d.flare_masked === true ? "شعلة الغاز محجوبة." : "شعلة الغاز غير محجوبة بعد.");
 }
 
 function buildSelect() {
-  GOVERNORATES.forEach((g, i) => {
+  els.select.textContent = "";
+  state.data.governorates.forEach((g, i) => {
     const opt = document.createElement("option");
     opt.value = String(i);
-    opt.textContent = g.name;
+    opt.textContent = g.name_ar || g.adm1_pcode || "محافظة";
     els.select.appendChild(opt);
   });
 }
 
 function buildTiles() {
   els.tileMap.textContent = "";
-  GOVERNORATES.forEach((g, i) => {
-    const cat = CATEGORIES[govCategory(i, state.pattern)];
-    const key = govCategory(i, state.pattern);
+  state.data.governorates.forEach((g, i) => {
+    const st = statusOf(g.status);
+    const pos = TILE_POS[g.adm1_pcode] || { col: 4, row: 4 };
     const btn = document.createElement("button");
     btn.type = "button";
-    btn.className = "tile tile--" + key + (i === state.govIndex ? " is-selected" : "");
-    btn.style.gridColumn = String(g.col);
-    btn.style.gridRow = String(g.row);
+    btn.className = "tile tile--" + g.status + (i === state.govIndex ? " is-selected" : "");
+    btn.style.gridColumn = String(pos.col);
+    btn.style.gridRow = String(pos.row);
     btn.setAttribute("aria-pressed", String(i === state.govIndex));
-    btn.setAttribute("aria-label", g.name + " — " + cat.label + " (" + DEMO + ")");
+    btn.setAttribute("aria-label",
+      g.name_ar + " — " + st.label + "، التغطية " + pct(g.coverage_share) +
+      "، شعلة الغاز " + (g.flare_masked === true ? "محجوبة" : "غير محجوبة بعد"));
     const name = document.createElement("span");
     name.className = "tile__name";
-    name.textContent = g.name;
+    name.textContent = g.name_ar;
     const catEl = document.createElement("span");
     catEl.className = "tile__cat";
     const sym = document.createElement("span");
-    sym.textContent = cat.symbol;
+    sym.textContent = st.symbol;
     const word = document.createElement("span");
     word.className = "tile__cat-word";
-    word.textContent = " " + cat.label.replace(" توضيحي", "");
+    word.textContent = " " + st.label + " · " + pct(g.coverage_share);
     catEl.append(sym, word);
     btn.append(name, catEl);
     btn.addEventListener("click", () => selectGov(i, true));
@@ -145,11 +129,10 @@ function buildList() {
   els.list.textContent = "";
   const q = state.query.trim();
   let visible = 0;
-  GOVERNORATES.forEach((g, i) => {
-    if (q && !g.name.includes(q)) return;
+  state.data.governorates.forEach((g, i) => {
+    if (q && !(g.name_ar || "").includes(q)) return;
     visible += 1;
-    const key = govCategory(i, state.pattern);
-    const cat = CATEGORIES[key];
+    const st = statusOf(g.status);
     const li = document.createElement("li");
     const btn = document.createElement("button");
     btn.type = "button";
@@ -158,12 +141,12 @@ function buildList() {
     const name = document.createElement("span");
     name.className = "gov-item__name";
     const dot = document.createElement("span");
-    dot.className = "gov-item__dot dot--" + key;
+    dot.className = "gov-item__dot dot--" + g.status;
     dot.setAttribute("aria-hidden", "true");
-    name.append(dot, document.createTextNode(g.name));
+    name.append(dot, document.createTextNode(g.name_ar));
     const catEl = document.createElement("span");
     catEl.className = "gov-item__cat";
-    catEl.textContent = cat.label + " · تجريبي";
+    catEl.textContent = st.label + " · تغطية " + pct(g.coverage_share);
     btn.append(name, catEl);
     btn.addEventListener("click", () => selectGov(i, true));
     li.appendChild(btn);
@@ -172,182 +155,70 @@ function buildList() {
   els.listEmpty.hidden = visible !== 0;
 }
 
-function drawChart(gov, series, gap) {
-  const W = 720, H = 320, padR = 118, padL = 28, padT = 30, padB = 42;
-  const iw = W - padR - padL, ih = H - padT - padB;
-  /* اتجاه القراءة العربية: النقطة الأولى يمينًا، والتقدم نحو اليسار */
-  const x = (i) => padR + iw - (i / (series.length - 1)) * iw;
-  const y = (v) => padT + (1 - v) * ih;
-  const NS = "http://www.w3.org/2000/svg";
-  const mk = (tag, attrs, text) => {
-    const el = document.createElementNS(NS, tag);
-    for (const [k, val] of Object.entries(attrs)) el.setAttribute(k, val);
-    if (text) el.textContent = text;
-    return el;
-  };
-
-  els.chart.textContent = "";
-  els.chart.setAttribute("role", "group");
-  els.chart.setAttribute("aria-label",
-    "منحنى توضيحي لمحافظة " + gov.name + " بلا قيم رقمية، وفيه فجوة توضيحية غير موصولة. " + DEMO + ".");
-
-  /* شبكة ومسميات وصفية بلا أرقام */
-  [[0.83, "مرتفع توضيحي"], [0.17, "منخفض توضيحي"]].forEach(([v, label]) => {
-    els.chart.appendChild(mk("line", { x1: padR, x2: W - padL, y1: y(v), y2: y(v), "class": "chart-grid" }));
-    els.chart.appendChild(mk("text", {
-      x: padR / 2, y: y(v) + 5, "text-anchor": "middle", "class": "chart-axis-label"
-    }, label));
-  });
-  /* الخط المرجعي التوضيحي */
-  els.chart.appendChild(mk("line", {
-    x1: padR, x2: W - padL, y1: y(BASELINE), y2: y(BASELINE), "class": "chart-baseline"
-  }));
-  els.chart.appendChild(mk("text", {
-    x: padR / 2, y: y(BASELINE) + 5, "text-anchor": "middle", "class": "chart-axis-label"
-  }, "خط مرجعي توضيحي"));
-
-  /* علامة مائية تجريبية داخل الرسم نفسه */
-  els.chart.appendChild(mk("text", {
-    x: padR + iw / 2, y: padT + ih / 2 + 40, "text-anchor": "middle",
-    "class": "chart-watermark", transform: `rotate(-8 ${padR + iw / 2} ${padT + ih / 2 + 40})`
-  }, "تجريبي — ليست قياسات"));
-
-  /* الخط مقطوعًا عند الفجوة: لا وصلة عبرها */
-  const segments = [];
-  let current = [];
-  series.forEach((v, i) => {
-    if (i === gap) {
-      if (current.length) segments.push(current);
-      current = [];
-    } else {
-      current.push([x(i), y(v)]);
-    }
-  });
-  if (current.length) segments.push(current);
-  segments.forEach((pts) => {
-    if (pts.length < 2) return;
-    const d = pts.map((p, i) => (i === 0 ? "M" : "L") + p[0].toFixed(1) + " " + p[1].toFixed(1)).join(" ");
-    els.chart.appendChild(mk("path", { d, "class": "chart-line" }));
-  });
-
-  const bindTip = (el, desc, cx, cy) => {
-    const show = () => {
-      els.tooltip.textContent = desc;
-      els.tooltip.hidden = false;
-      els.tooltip.style.left = (cx / W * 100) + "%";
-      els.tooltip.style.top = (cy / H * 100) + "%";
-    };
-    const hide = () => { els.tooltip.hidden = true; };
-    el.addEventListener("mouseenter", show);
-    el.addEventListener("mouseleave", hide);
-    el.addEventListener("focus", show);
-    el.addEventListener("blur", hide);
-    el.addEventListener("click", show);
-  };
-
-  series.forEach((v, i) => {
-    const cx = x(i);
-    if (i === gap) {
-      const desc = "نقطة " + POINT_LABELS[i] + ": فجوة توضيحية — لا قيمة ولا وصلة عبرها. " + DEMO;
-      const rect = mk("rect", {
-        x: (cx - 11).toFixed(1), y: (y(BASELINE) - 11).toFixed(1), width: 22, height: 22, rx: 4,
-        "class": "chart-gap-marker", tabindex: "0", role: "button", "aria-label": desc
-      });
-      bindTip(rect, desc, cx, y(BASELINE));
-      els.chart.appendChild(rect);
-      els.chart.appendChild(mk("text", {
-        x: cx, y: y(BASELINE) - 20, "text-anchor": "middle", "class": "chart-gap-label"
-      }, "فجوة"));
-    } else {
-      const desc = "نقطة " + POINT_LABELS[i] + ": " + levelLabel(v) + " — " + DEMO;
-      const c = mk("circle", {
-        cx: cx.toFixed(1), cy: y(v).toFixed(1), r: 8,
-        "class": "chart-point chart-point--" + (v >= BASELINE ? "up" : "down"),
-        tabindex: "0", role: "button", "aria-label": desc
-      });
-      bindTip(c, desc, cx, y(v));
-      els.chart.appendChild(c);
-    }
-    els.chart.appendChild(mk("text", {
-      x: cx, y: H - 14, "text-anchor": "middle", "class": "chart-axis-label"
-    }, POINT_LABELS[i]));
-  });
-
-  /* بديل نصي مقروء */
+function buildTable() {
   els.tableBody.textContent = "";
-  series.forEach((v, i) => {
+  state.data.governorates.forEach((g) => {
     const tr = document.createElement("tr");
-    const td1 = document.createElement("td");
-    td1.textContent = POINT_LABELS[i] + " (موضع تصميم، ليس شهرًا)";
-    const td2 = document.createElement("td");
-    td2.textContent = i === gap
-      ? "فجوة توضيحية — لا قيمة"
-      : levelLabel(v) + " — تجريبي";
-    tr.append(td1, td2);
+    const cells = [
+      g.name_ar,
+      statusOf(g.status).label,
+      pct(g.coverage_share),
+      num(g.index_total, 0) ?? withheld(g.status),
+      num(g.index_mean, 3) ?? withheld(g.status)
+    ];
+    cells.forEach((text, j) => {
+      const td = document.createElement(j === 0 ? "th" : "td");
+      if (j === 0) td.scope = "row";
+      td.textContent = text;
+      tr.appendChild(td);
+    });
     els.tableBody.appendChild(tr);
   });
 }
 
 function render(announce) {
-  const gov = GOVERNORATES[state.govIndex];
-  const series = pseudoSeries(state.govIndex, state.pattern);
-  const gap = gapIndex(state.govIndex, state.pattern);
-  const key = govCategory(state.govIndex, state.pattern);
-  const cat = CATEGORIES[key];
-  const trend = trendOf(series, gap);
-
+  const g = state.data.governorates[state.govIndex];
+  const st = statusOf(g.status);
   els.select.value = String(state.govIndex);
-  els.detailTitle.textContent = gov.name;
-  els.detailRegion.textContent = "المنطقة: " + gov.region;
+  els.detailTitle.textContent = g.name_ar;
+  els.detailTag.textContent = st.label;
   els.detailVerdict.textContent = "";
-  const verdictSpan = document.createElement("span");
-  verdictSpan.className = "v-" + key;
-  verdictSpan.textContent = "«" + gov.name + "» " + cat.verdict + " في " + PATTERNS[state.pattern] + ".";
-  els.detailVerdict.appendChild(verdictSpan);
+  const span = document.createElement("span");
+  span.className = "v-" + g.status;
+  span.textContent = "«" + g.name_ar + "»: " + st.verdict + ".";
+  els.detailVerdict.appendChild(span);
   els.detailText.textContent =
-    "هذا تعيين تصميمي لاختبار الواجهة: بدّل النمط التوضيحي وستتغيّر الفئة، " +
-    "فلا يصف المحافظة ولا يرتّبها مقابل غيرها ولا يعني شيئًا عن كهربائها أو سكانها. " + DEMO + ".";
-  els.factCategory.textContent = cat.symbol + " " + cat.label;
-  els.factTrend.textContent = trend;
-  els.chartTitle.textContent = "منحنى توضيحي — " + gov.name;
-  els.chartPattern.textContent = PATTERNS[state.pattern] + " — تجريبي، ليست قياسات";
-  els.tooltip.hidden = true;
-
+    "تغطيتها " + pct(g.coverage_share) + " في فترة " + (state.data.period || "غير مذكورة") +
+    "، وشعلة الغاز " + (g.flare_masked === true ? "محجوبة في هذا الإصدار." :
+      "غير محجوبة بعد، فقد يتضمن رقمها إضاءة حقول النفط والغاز.") +
+    " فترة واحدة لا تصنع اتجاه ازدياد أو خفوت.";
+  els.factStatus.textContent = st.symbol + " " + st.label;
+  els.factCoverage.textContent = pct(g.coverage_share);
+  els.factTotal.textContent = num(g.index_total, 0) ?? withheld(g.status);
+  els.factMean.textContent = num(g.index_mean, 3) ?? withheld(g.status);
+  els.factFlare.textContent = flareText(g.flare_masked);
+  els.factPeriod.textContent = state.data.period || "غير مذكورة في ملف البيانات";
   buildTiles();
   buildList();
-  drawChart(gov, series, gap);
-
   if (announce) {
-    els.live.textContent =
-      "اخترت محافظة " + gov.name + ". الفئة المعروضة " + cat.label + ". " + DEMO + ".";
+    els.live.textContent = "اخترت محافظة " + g.name_ar + ". " + st.label +
+      "، التغطية " + pct(g.coverage_share) + ".";
   }
 }
 
 function selectGov(index, announce) {
-  state.govIndex = (index + GOVERNORATES.length) % GOVERNORATES.length;
+  const n = state.data.governorates.length;
+  state.govIndex = ((index % n) + n) % n;
   render(announce);
 }
 
-/* أدوات التحكم */
-els.select.addEventListener("change", () => selectGov(Number(els.select.value), true));
-els.search.addEventListener("input", () => { state.query = els.search.value; buildList(); });
+els.select.addEventListener("change", () => { if (state.data) selectGov(Number(els.select.value), true); });
+els.search.addEventListener("input", () => { state.query = els.search.value; if (state.data) buildList(); });
 els.toggleLabels.addEventListener("change", () => {
   els.tileMap.classList.toggle("hide-labels", !els.toggleLabels.checked);
 });
-$("btn-prev").addEventListener("click", () => selectGov(state.govIndex - 1, true));
-$("btn-next").addEventListener("click", () => selectGov(state.govIndex + 1, true));
-
-document.querySelectorAll(".seg-btn").forEach((btn) => {
-  btn.addEventListener("click", () => {
-    state.pattern = btn.dataset.pattern;
-    document.querySelectorAll(".seg-btn").forEach((b) => {
-      const active = b === btn;
-      b.classList.toggle("is-active", active);
-      b.setAttribute("aria-pressed", String(active));
-    });
-    render(true);
-  });
-});
+$("btn-prev").addEventListener("click", () => { if (state.data) selectGov(state.govIndex - 1, true); });
+$("btn-next").addEventListener("click", () => { if (state.data) selectGov(state.govIndex + 1, true); });
 
 /* تبويبات المنهجية: نقر + أسهم لوحة مفاتيح */
 const tabs = Array.from(document.querySelectorAll('[role="tab"]'));
@@ -365,7 +236,6 @@ tabs.forEach((tab, i) => {
   tab.addEventListener("click", () => activateTab(tab, false));
   tab.addEventListener("keydown", (e) => {
     let next = null;
-    /* في RTL: السهم الأيسر يتقدم للتبويب التالي بصريًا */
     if (e.key === "ArrowLeft") next = tabs[(i + 1) % tabs.length];
     else if (e.key === "ArrowRight") next = tabs[(i - 1 + tabs.length) % tabs.length];
     else if (e.key === "Home") next = tabs[0];
@@ -374,5 +244,21 @@ tabs.forEach((tab, i) => {
   });
 });
 
-buildSelect();
-render(false);
+fetch("data/latest.json", { cache: "no-cache" })
+  .then((res) => { if (!res.ok) throw new Error("HTTP " + res.status); return res.json(); })
+  .then((data) => {
+    if (!data || !Array.isArray(data.governorates) || !data.governorates.length) {
+      throw new Error("ملف البيانات بلا محافظات");
+    }
+    state.data = data;
+    renderNational();
+    buildSelect();
+    buildTable();
+    render(false);
+  })
+  .catch(() => {
+    els.loadError.hidden = false;
+    $("national-note").textContent = "تعذّر تحميل البيانات — لا أرقام معروضة.";
+    els.detailTitle.textContent = "لا بيانات معروضة";
+    els.detailTag.textContent = "تعذّر التحميل";
+  });

@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="نموذج واجهة داخلي لمؤشر الإضاءة الليلية في سوريا — بيانات تجريبية للتصميم فقط، ليست قياسات.">
-<title>مؤشر الإضاءة الليلية — سوريا | نموذج داخلي تجريبي</title>
+<meta name="description" content="مؤشر الإضاءة الليلية في سوريا — مجمّعات شهرية حقيقية من بيانات القمر الصناعي، مع إعلان التغطية وحجب القيم ناقصة التغطية. غير منشور بعد.">
+<title>مؤشر الإضاءة الليلية — سوريا | غير منشور بعد</title>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -12,32 +12,54 @@
 
 <div class="demo-strip" role="note">
   <span class="demo-strip__icon" aria-hidden="true">⚠</span>
-  <strong>بيانات تجريبية للتصميم فقط — ليست قياسات.</strong>
-  <span>نموذج واجهة داخلي غير منشور، ولا مصدر بيانات مربوط به بعد. كل الفئات والأشكال توضيحية، ولا يجوز الاستشهاد بها أو تداولها كأرقام.</span>
+  <strong>غير منشور — بانتظار قرار صاحب المشروع.</strong>
+  <span id="strip-text">الأرقام أدناه مجمّعات شهرية حقيقية تُقرأ من ملف البيانات، لكن شعلة الغاز غير محجوبة بعد، والقيم ناقصة التغطية محجوبة وليست صفرًا. لا تُستشهد بها كإصدار نهائي.</span>
 </div>
 
 <header class="site-header">
   <div class="wrap">
-    <p class="eyebrow">نموذج داخلي — غير منشور · لا بيانات حقيقية بعد</p>
-    <h1>أين ازدادت الإضاءة الليلية، وأين خفتت؟</h1>
+    <p class="eyebrow">مؤشر الإضاءة الليلية — سوريا · غير منشور بعد</p>
+    <h1>الإضاءة الليلية المرصودة، بحدودها المعلنة</h1>
     <p class="lede">
-      مؤشر الإضاءة الليلية في سوريا: واجهة مقترحة لعرض تغيّر الإضاءة المرصودة من القمر الصناعي
-      على مستوى المحافظة — ذهبي حيث تزداد، وبنفسجي حيث تخفت — بعد ربطها بمصدر موثّق والتحقق منه.
-      ما تراه الآن شكل الواجهة فقط، ببيانات تجريبية موسومة في كل موضع.
+      مجمّعات شهرية للإضاءة الليلية المرصودة من القمر الصناعي على مستوى المحافظة،
+      تُقرأ مباشرة من ملف البيانات. حيث لا تكفي التغطية تُحجب القيمة ولا تُعرض صفرًا،
+      وشعلة الغاز غير محجوبة في هذا الإصدار — والتحذيران يرافقان كل رقم.
     </p>
-    <div class="header-status" aria-label="حالة النموذج">
-      <span class="badge badge--demo">بيانات تجريبية للتصميم فقط — ليست قياسات</span>
-      <span class="badge">المصدر: غير مربوط بعد</span>
-      <span class="badge">الحدود: خريطة تخطيطية، لم تُجلب الحدود الرسمية بعد</span>
-      <span class="badge">آخر تحديث للبيانات: —</span>
+    <div class="header-status" aria-label="حالة البيانات" id="header-status">
+      <span class="badge" id="badge-period">الفترة: جارٍ تحميل البيانات…</span>
+      <span class="badge" id="badge-coverage">التغطية الوطنية: …</span>
+      <span class="badge badge--demo" id="badge-flare">شعلة الغاز: …</span>
+      <span class="badge" id="badge-generated">توليد البيانات: …</span>
     </div>
   </div>
 </header>
 
 <main id="main" class="wrap">
 
+  <p class="panel load-error" id="load-error" role="alert" hidden>
+    تعذّر تحميل ملف البيانات، فلا تُعرض أي أرقام. تحقق من الاتصال أو من وجود الملف بجانب الصفحة، ثم أعد التحميل.
+  </p>
+  <noscript><p class="panel load-error">هذه الصفحة تقرأ الأرقام من ملف بيانات وتحتاج تفعيل الجافاسكربت لعرضها؛ بلا تفعيل لا تُعرض أرقام مخترعة.</p></noscript>
+
+  <!-- الصورة الوطنية -->
+  <section aria-labelledby="national-title">
+    <div class="section-head">
+      <h2 id="national-title">الصورة الوطنية</h2>
+      <p class="section-note" id="national-note">جارٍ تحميل البيانات…</p>
+    </div>
+    <div class="panel">
+      <dl class="detail-facts national-facts">
+        <div><dt>الرقم الوطني</dt><dd id="national-index">…</dd></div>
+        <div><dt>التغطية الوطنية</dt><dd id="national-coverage">…</dd></div>
+        <div><dt>شعلة الغاز</dt><dd id="national-flare">…</dd></div>
+        <div><dt>حالات المحافظات</dt><dd id="national-counts">…</dd></div>
+        <div><dt>المنتج والطبقة</dt><dd id="national-product" dir="ltr">…</dd></div>
+      </dl>
+    </div>
+  </section>
+
   <!-- أدوات التحكم -->
-  <div class="controls" role="group" aria-label="أدوات اختيار المحافظة ونمط العرض التوضيحي">
+  <div class="controls" role="group" aria-label="أدوات اختيار المحافظة">
     <label class="field">
       <span>المحافظة</span>
       <select id="gov-select" aria-label="اختيار المحافظة"></select>
@@ -46,14 +68,6 @@
       <span>بحث في المحافظات</span>
       <input id="gov-search" type="search" placeholder="اكتب اسم محافظة…" autocomplete="off">
     </label>
-    <div class="field">
-      <span id="pattern-label">النمط التوضيحي <span class="field-hint">(تبديله يعيد توزيع الفئات — دليل أنه تجريبي)</span></span>
-      <div class="segmented" role="group" aria-labelledby="pattern-label">
-        <button type="button" class="seg-btn is-active" data-pattern="a" aria-pressed="true">نمط أ</button>
-        <button type="button" class="seg-btn" data-pattern="b" aria-pressed="false">نمط ب</button>
-        <button type="button" class="seg-btn" data-pattern="c" aria-pressed="false">نمط ج</button>
-      </div>
-    </div>
     <label class="check">
       <input type="checkbox" id="toggle-labels" checked>
       <span>أسماء المحافظات على الخريطة</span>
@@ -63,26 +77,25 @@
   <!-- الخريطة + ملخّص المحافظة -->
   <section aria-labelledby="map-title">
     <div class="section-head">
-      <h2 id="map-title">الخريطة التخطيطية وملخّص المحافظة</h2>
-      <p class="section-note">بيانات تجريبية للتصميم فقط — ليست قياسات. اختر محافظة من الخريطة أو القائمة.</p>
+      <h2 id="map-title">المحافظات: الحالة والتغطية</h2>
+      <p class="section-note">اللون يصف حالة البيانات في الفترة المعروضة، لا ازدياد الإضاءة أو خفوتها؛ فترة واحدة لا تصنع اتجاهًا.</p>
     </div>
 
     <div class="layout">
-      <!-- الملخّص أولًا في القراءة (يمين الشاشة في RTL) -->
       <div class="panel detail-panel" aria-live="polite">
         <div class="panel-head">
-          <h3 id="detail-title">دمشق</h3>
-          <span class="tag">تجريبي — ليست قياسات</span>
+          <h3 id="detail-title">…</h3>
+          <span class="tag" id="detail-tag">جارٍ التحميل</span>
         </div>
-        <p class="detail-region" id="detail-region">المنطقة: —</p>
         <p class="detail-verdict" id="detail-verdict"></p>
         <p class="detail-text" id="detail-text"></p>
         <dl class="detail-facts">
-          <div><dt>فئة التغيّر التوضيحية</dt><dd id="fact-category">—</dd></div>
-          <div><dt>اتجاه المنحنى التوضيحي</dt><dd id="fact-trend">—</dd></div>
-          <div><dt>نقاط السلسلة</dt><dd>ت١…ت١٢ مواضع تصميم — ليست أشهرًا</dd></div>
-          <div><dt>تغطية البيانات وجودتها</dt><dd>غير مربوطة — بانتظار مصدر موثّق</dd></div>
-          <div><dt>مصدر البيانات</dt><dd>لا مصدر مربوط بعد — لا قياسات معروضة</dd></div>
+          <div><dt>حالة البيانات</dt><dd id="fact-status">…</dd></div>
+          <div><dt>تغطية المحافظة</dt><dd id="fact-coverage">…</dd></div>
+          <div><dt>مؤشر الإضاءة الكلي</dt><dd id="fact-index-total">…</dd></div>
+          <div><dt>متوسط الإشعاع</dt><dd id="fact-index-mean">…</dd></div>
+          <div><dt>شعلة الغاز</dt><dd id="fact-flare">…</dd></div>
+          <div><dt>الفترة</dt><dd id="fact-period">…</dd></div>
         </dl>
         <div class="detail-actions">
           <button type="button" id="btn-prev" class="btn btn--ghost">المحافظة السابقة</button>
@@ -96,20 +109,18 @@
           <span class="tag">تخطيطية — ليست حدودًا</span>
         </div>
         <p class="panel-note">
-          <strong>خريطة تخطيطية معلنة كذلك:</strong> مربعات بمواقع تقريبية تساعد على الاختيار فقط.
-          ليست حدودًا إدارية، ولا تمثل مساحات المحافظات أو امتدادها، والشمال في الأعلى والساحل غربًا.
-          فراغات الشبكة ليست أراضي بلا محافظة؛ المربعات مواقع اختيار لا مساحات. ألوانها فئات تغيّر توضيحية — بيانات تجريبية للتصميم فقط، ليست قياسات.
+          <strong>خريطة تخطيطية معلنة كذلك:</strong> مربعات بمواقع تقريبية تساعد على الاختيار فقط،
+          ليست حدودًا إدارية ولا تمثل المساحات. أما التجميع نفسه فتمّ على المحافظات الحقيقية في ملف البيانات.
+          الشمال في الأعلى والساحل غربًا، وفراغات الشبكة ليست أراضي بلا محافظة.
         </p>
         <div class="map-stage">
           <span class="compass" aria-hidden="true">شمال ↑</span>
           <div id="tile-map" class="tile-map" role="group" aria-label="خريطة تخطيطية: اختر محافظة"></div>
         </div>
-        <div class="legend" aria-label="دليل فئات التغيّر التوضيحية">
-          <span><i class="swatch swatch--up" aria-hidden="true"></i> ازدياد توضيحي</span>
-          <span><i class="swatch swatch--stable" aria-hidden="true"></i> بلا تغيّر واضح توضيحي</span>
-          <span><i class="swatch swatch--down" aria-hidden="true"></i> خفوت توضيحي</span>
-          <span><i class="swatch swatch--missing" aria-hidden="true"></i> غياب رصد توضيحي — ليس ظلامًا</span>
-          <span class="legend-note">لا سلّم رقمي — بيانات تجريبية للتصميم فقط، ليست قياسات</span>
+        <div class="legend" aria-label="دليل حالات البيانات">
+          <span><i class="swatch swatch--ok" aria-hidden="true"></i> صالحة للعرض</span>
+          <span><i class="swatch swatch--low" aria-hidden="true"></i> جودة منخفضة — تُقرأ بحذر</span>
+          <span><i class="swatch swatch--missing" aria-hidden="true"></i> محجوبة لنقص التغطية — ليست صفرًا ولا ظلامًا</span>
         </div>
       </div>
     </div>
@@ -117,99 +128,84 @@
     <div class="panel list-panel">
       <div class="panel-head">
         <h3>كل المحافظات</h3>
-        <span class="tag">بيانات تجريبية للتصميم فقط — ليست قياسات</span>
+        <span class="tag" id="list-tag">جارٍ التحميل</span>
       </div>
       <p class="panel-note" id="list-empty" hidden>لا نتيجة مطابقة لبحثك. امسح البحث لعرض كل المحافظات.</p>
       <ul id="gov-list" class="gov-list"></ul>
     </div>
   </section>
 
+  <!-- جدول البيانات -->
+  <section aria-labelledby="table-title">
+    <div class="section-head">
+      <h2 id="table-title">جدول الفترة المعروضة</h2>
+      <p class="section-note">القيمة المحجوبة تظهر محجوبة بسببها، لا فراغًا ولا صفرًا. شعلة الغاز غير محجوبة في كل الصفوف ما لم يقل ملف البيانات غير ذلك.</p>
+    </div>
+    <div class="panel table-scroll">
+      <table class="data-table">
+        <caption id="table-caption">جارٍ تحميل البيانات…</caption>
+        <thead><tr>
+          <th scope="col">المحافظة</th><th scope="col">الحالة</th><th scope="col">التغطية</th>
+          <th scope="col">المؤشر الكلي</th><th scope="col">متوسط الإشعاع</th>
+        </tr></thead>
+        <tbody id="data-table-body"></tbody>
+      </table>
+    </div>
+  </section>
+
   <!-- كيف تُقرأ -->
   <section aria-labelledby="how-title">
     <div class="section-head">
-      <h2 id="how-title">كيف تُقرأ هذه الواجهة؟</h2>
+      <h2 id="how-title">كيف تُقرأ هذه الصفحة؟</h2>
       <p class="section-note">ثلاث خطوات، وحدٌّ واحد لا يُتجاوز.</p>
     </div>
     <ol class="steps">
       <li>
         <span class="step-num" aria-hidden="true">١</span>
-        <h3>اختر محافظة</h3>
-        <p>من الخريطة التخطيطية أو القائمة أو البحث. الاختيار يحرّك الملخّص والمنحنى معًا.</p>
+        <h3>ابدأ بالتغطية</h3>
+        <p>قبل أي رقم: كم من المساحة رُصد فعلًا؟ الرقم الوطني محجوب في هذه الفترة لنقص التغطية، وحجبه ليس صفرًا.</p>
       </li>
       <li>
         <span class="step-num" aria-hidden="true">٢</span>
-        <h3>اقرأ الفئة بلونها</h3>
-        <p>الذهبي ازدياد، والبنفسجي خفوت، والمنقوش غياب رصد — وغياب الرصد ليس ظلامًا ولا صفرًا.</p>
+        <h3>اقرأ حالة المحافظة</h3>
+        <p>صالحة، أو جودة منخفضة تُقرأ بحذر، أو محجوبة لنقص التغطية — والمحجوبة ليست ظلامًا.</p>
       </li>
       <li>
         <span class="step-num" aria-hidden="true">٣</span>
-        <h3>انظر المنحنى وفجواته</h3>
-        <p>الفجوة في المنحنى تبقى فجوة: لا وصلة عبرها ولا قيمة مخترعة مكانها.</p>
+        <h3>تذكّر الشعلة</h3>
+        <p>شعلة الغاز غير محجوبة بعد، فقد ترفع أرقام محافظات النفط والغاز دون أي تحسّن في كهرباء الناس.</p>
       </li>
     </ol>
     <p class="limit-callout">
       <strong>الحدّ:</strong> الإضاءة المرصودة ليست اقتصادًا ولا سكانًا ولا دمارًا ولا كهرباء مباشرة.
-      أي انتقال من «ازداد الضوء» إلى قصة عن الناس يحتاج شاهدًا مستقلًا — وهذا النموذج التجريبي لا يقدّم أيًّا منهما.
+      أي انتقال من «ازداد الضوء» إلى قصة عن الناس يحتاج شاهدًا مستقلًا.
     </p>
-  </section>
-
-  <!-- السلسلة الزمنية -->
-  <section aria-labelledby="series-title">
-    <div class="section-head">
-      <h2 id="series-title">السلسلة الزمنية التوضيحية</h2>
-      <p class="section-note">بيانات تجريبية للتصميم فقط — ليست قياسات. المحور بلا أرقام عمدًا حتى لا يبدو الشكل قياسًا حقيقيًا.</p>
-    </div>
-    <div class="panel chart-panel">
-      <div class="panel-head">
-        <h3 id="chart-title">منحنى توضيحي — دمشق</h3>
-        <span class="tag" id="chart-pattern">نمط أ — تجريبي، ليست قياسات</span>
-      </div>
-      <div class="chart-wrap">
-        <svg id="chart" viewBox="0 0 720 320" role="group"
-             aria-label="رسم منحنى توضيحي بلا قيم رقمية. بيانات تجريبية للتصميم فقط، ليست قياسات."></svg>
-        <div id="chart-tooltip" class="chart-tooltip" role="status" hidden></div>
-      </div>
-      <p class="chart-caption">
-        الزمن التوضيحي يتقدم من اليمين (ت١) إلى اليسار (ت١٢) مع اتجاه القراءة العربية.
-        النقاط فوق الخط المرجعي ذهبية وتحته بنفسجية، والعلامة المنقوشة فجوة توضيحية لا تُوصَل ولا تُملأ.
-        مرّر أو ركّز بلوحة المفاتيح على النقاط لعرض وصفها. النقاط مواضع تصميم لا تقابل أشهرًا أو سنوات،
-        والمستويات وصفية فقط — بيانات تجريبية للتصميم فقط، ليست قياسات.
-      </p>
-      <details class="chart-table-details">
-        <summary>عرض نقاط المنحنى كنص (بديل مقروء للرسم)</summary>
-        <table class="data-table">
-          <caption>نقاط توضيحية — بيانات تجريبية للتصميم فقط، ليست قياسات</caption>
-          <thead><tr><th scope="col">النقطة</th><th scope="col">المستوى الوصفي التوضيحي</th></tr></thead>
-          <tbody id="chart-table-body"></tbody>
-        </table>
-      </details>
-    </div>
   </section>
 
   <!-- المنهجية والحدود -->
   <section aria-labelledby="method-title">
     <div class="section-head">
       <h2 id="method-title">المنهجية والحدود</h2>
-      <p class="section-note">ما يجب حسمه وتوثيقه قبل ربط أي بيانات حقيقية أو نشر أي رقم.</p>
+      <p class="section-note">ما تمّ فعلًا في هذا الإصدار، وما يبقى قبل أي نشر.</p>
     </div>
     <div class="tabs" role="tablist" aria-label="أقسام المنهجية والحدود">
-      <button type="button" role="tab" id="tab-method" aria-controls="panel-method" aria-selected="true" class="tab-btn is-active">المنهجية المقترحة</button>
+      <button type="button" role="tab" id="tab-method" aria-controls="panel-method" aria-selected="true" class="tab-btn is-active">المنهجية الحالية</button>
       <button type="button" role="tab" id="tab-limits" aria-controls="panel-limits" aria-selected="false" class="tab-btn" tabindex="-1">حدود التفسير</button>
       <button type="button" role="tab" id="tab-gates" aria-controls="panel-gates" aria-selected="false" class="tab-btn" tabindex="-1">بوابات ما قبل النشر</button>
     </div>
 
     <div class="panel tab-panel" role="tabpanel" id="panel-method" aria-labelledby="tab-method">
-      <h3 class="sr-only">المنهجية المقترحة</h3>
+      <h3 class="sr-only">المنهجية الحالية</h3>
       <ul class="method-list">
-        <li><strong>المصدر المرشّح للدراسة:</strong> مركّبات الإضاءة الليلية الشهرية من ناسا («الرخام الأسود») بحساس التصوير الليلي — مرشّح للتحقق، ولم يُربط أو يُعتمد في هذا النموذج بعد؛ حساب الوصول أُنشئ لكن لا بيانات سُحبت ولا رقم حُسب بعد.</li>
-        <li><strong>وحدة التحليل:</strong> تجميع شهري على مستوى المحافظة بحدود إدارية موثّقة المصدر والإصدار، لا بالمربعات التخطيطية في هذه الصفحة؛ الحدود الرسمية لم تُجلب بعد.</li>
-        <li><strong>شعلة الغاز تُحجب وتُفصل:</strong> إضاءة حقول النفط والغاز قد تهيمن على محافظة شرقية؛ تُستبعد من مؤشر الإضاءة وتُعرض مؤشرًا منفصلًا بذاتها.</li>
-        <li><strong>الجودة ترافق كل قيمة:</strong> تغطية البكسلات الصالحة وعدد المشاهدات الصافية وعلم الجودة المنخفضة تُنشر مع أي قيمة مستقبلية، لا في صفحة بعيدة.</li>
-        <li><strong>الفجوة فجوة:</strong> غياب المشاهدة الصالحة لا يعني صفر إضاءة؛ لا استيفاء ولا ملء صامت ولا وصلة عبر الفجوة في الرسم.</li>
-        <li><strong>المقارنة بنفس الشهر:</strong> التغيّر الرئيسي يقارن بنفس الشهر من العام السابق لضبط الموسمية، وتبديل الحساس كسرٌ معلَّم في الرسم لا خطٌّ موصول بصمت.</li>
-        <li><strong>إعادة الإنتاج:</strong> بصمة كل ملف خام وإصدار المنتج والحدود والكود تُحفظ، بحيث يُعاد توليد كل رقم منشور من مصدره.</li>
+        <li><strong>المصدر المستخدم فعلًا:</strong> مركّب شهري للإضاءة الليلية من ناسا («الرخام الأسود») بحساس التصوير الليلي؛ اسم المنتج والطبقة وتاريخ التوليد معروضة أعلى الصفحة كما وردت في ملف البيانات.</li>
+        <li><strong>وحدة التحليل:</strong> تجميع شهري على مستوى المحافظة الحقيقية؛ المربعات في هذه الصفحة للاختيار فقط وليست حدود التجميع.</li>
+        <li><strong>المؤشر:</strong> مجموع مرجّح بالمساحة للإشعاع المرصود فوق البكسلات الصالحة — مؤشر إشعاع مرجّح، لا قدرة ضوئية بالواط.</li>
+        <li><strong>شعلة الغاز غير محجوبة بعد:</strong> في هذا الإصدار لم يُطبَّق حجب الشعلة، ولذلك قد تتضمن الأرقام إضاءة حقول النفط والغاز؛ التحذير معروض بجانب كل رقم لا هنا فقط.</li>
+        <li><strong>بوابات التغطية:</strong> حيث لا تكفي البكسلات الصالحة تُحجب القيمة العنوانية وتُعرض محجوبة بسببها؛ الحجب ليس صفرًا ولا يعني غياب الإضاءة.</li>
+        <li><strong>الجودة ترافق كل قيمة:</strong> حالة كل محافظة وتغطيتها معروضتان مع رقمها في الخريطة والقائمة والجدول.</li>
+        <li><strong>فترة واحدة لا تصنع اتجاهًا:</strong> لا ازدياد ولا خفوت يُستنتج من شهر واحد؛ المقارنة تحتاج فترات لاحقة ومقارنة بنفس الشهر من العام السابق لضبط الموسمية.</li>
       </ul>
-      <p class="panel-note">كل ما في هذا النموذج بيانات تجريبية للتصميم فقط — ليست قياسات، والمنهجية أعلاه مقترح للدراسة لا وصف لعمل منجز.</p>
+      <p class="panel-note">الأرقام المعروضة تُقرأ من ملف البيانات عند فتح الصفحة؛ إن تعذّر تحميله لا تُعرض أرقام بديلة.</p>
     </div>
 
     <div class="panel tab-panel" role="tabpanel" id="panel-limits" aria-labelledby="tab-limits" hidden>
@@ -218,33 +214,31 @@
         <li><strong>الإضاءة ليست كهرباء مباشرة:</strong> الرصد بعد منتصف الليل يتبع جدول التقنين في تلك الساعة، والمولدات والبطاريات والإضاءة الشمسية تفصل الضوء عن الشبكة.</li>
         <li><strong>ليست اقتصادًا ولا سكانًا ولا دمارًا:</strong> مبنى سليم بلا كهرباء ومبنى مدمر كلاهما مظلم؛ وحي بمولدات قد يضيء. لا ادعاء اجتماعي من الضوء وحده.</li>
         <li><strong>التحول إلى مصابيح موفرة قد يبدو خفوتًا:</strong> الحساس ضعيف الحساسية لجزء من طيف المصابيح الحديثة، والإنارة الموجهة للأسفل «تختفي» جزئيًا من القمر.</li>
-        <li><strong>مصادر ضوء مضلّلة:</strong> شعلة الغاز والحرائق قد ترفع السطوع دون أي تحسّن في إمداد الناس بالكهرباء.</li>
-        <li><strong>الغيوم والثلج والقمر والموسم:</strong> ظروف الرصد تغيّر القيم المرصودة؛ مقارنات غير مضبوطة قد تصنع «تغيّرًا» وهميًا.</li>
-        <li><strong>متوسط المحافظة يخفي التباين:</strong> فئة واحدة للمحافظة قد تجمع مدينة تضيء وريفًا يخفت؛ يلزم عرض التوزيع أو تحذير صريح بجانب الرقم.</li>
+        <li><strong>مصادر ضوء مضلّلة:</strong> شعلة الغاز — غير المحجوبة في هذا الإصدار — والحرائق قد ترفع السطوع دون أي تحسّن في إمداد الناس بالكهرباء.</li>
+        <li><strong>الغيوم والثلج والقمر والموسم:</strong> ظروف الرصد تغيّر القيم المرصودة والتغطية؛ مقارنات غير مضبوطة قد تصنع «تغيّرًا» وهميًا.</li>
+        <li><strong>متوسط المحافظة يخفي التباين:</strong> رقم واحد للمحافظة قد يجمع مدينة تضيء وريفًا يخفت؛ يلزم عرض التوزيع أو تحذير صريح بجانب الرقم.</li>
         <li><strong>لا خط أساس قبل بدء سجل الحساس:</strong> لا مقارنة «قبل الحرب» من هذا الحساس، وحساسات أقدم مختلفة لا تُوصل بسلسلته.</li>
       </ul>
-      <p class="panel-note">بيانات تجريبية للتصميم فقط — ليست قياسات، ولا تصلح أشكال هذه الصفحة دليلًا على أي من هذه الحدود أو نفيها.</p>
     </div>
 
     <div class="panel tab-panel" role="tabpanel" id="panel-gates" aria-labelledby="tab-gates" hidden>
       <h3 class="sr-only">بوابات ما قبل النشر</h3>
       <ol class="method-list method-list--gates">
-        <li>اعتماد مصدر بيانات محدد بالإصدار والترخيص (حساب الوصول أُنشئ)، مع أرشفة بصمات ملفاته وسحب شهر تجريبي فعلي.</li>
-        <li>جلب الحدود الإدارية الموثّقة وتثبيت إصدارها بدل الخريطة التخطيطية، وتوثيق مصدرها وتاريخها.</li>
-        <li>مراجعة منهجية مستقلة للمعالجة والمقارنات وحجب الشعلة، وتوثيق القرارات والبدائل المرفوضة.</li>
+        <li>حجب شعلة الغاز وفصلها مؤشرًا مستقلًا، أو إبقاء تحذير «غير محجوبة» بجانب كل رقم منشور.</li>
+        <li>رفع التغطية أو توثيق سبب نقصها؛ الرقم الوطني يبقى محجوبًا ما دامت التغطية دون البوابة.</li>
+        <li>مراجعة منهجية مستقلة للمعالجة والمقارنات، وتوثيق القرارات والبدائل المرفوضة وإصدارات المصدر والحدود.</li>
         <li>فحص جودة: فترات مفقودة وقيم شاذة وحساسية النتائج لاختيارات المعالجة، ونشر مدى الحساسية مع الرقم.</li>
-        <li>إزالة كل وسم «تجريبي» فقط بعد استبدال البيانات التجريبية بقياسات موثقة فعلًا — لا قبل ذلك.</li>
-        <li>موافقة صريحة على النشر من صاحب المشروع بعد مراجعة الأرقام والتحذيرات معًا.</li>
+        <li>استبدال الخريطة التخطيطية بحدود موثّقة المصدر والإصدار، أو إبقاء إعلان «تخطيطية — ليست حدودًا» كما هو.</li>
+        <li>موافقة صريحة على النشر من صاحب المشروع بعد مراجعة الأرقام والتحذيرات معًا — لم تصدر بعد، ولذلك تبقى الصفحة غير منشورة.</li>
       </ol>
-      <p class="panel-note">حتى اجتياز هذه البوابات يبقى هذا النموذج داخليًا، وتبقى كل عروضه بيانات تجريبية للتصميم فقط — ليست قياسات.</p>
     </div>
   </section>
 </main>
 
 <footer class="site-footer">
   <div class="wrap">
-    <p><strong>بيانات تجريبية للتصميم فقط — ليست قياسات.</strong> نموذج واجهة داخلي لمؤشر الإضاءة الليلية في سوريا؛ غير منشور، ولا مصدر بيانات مربوط به بعد.</p>
-    <p class="footer-sub">الخريطة تخطيطية بمواقع تقريبية وليست حدودًا إدارية. لا أرقام قياس في هذه الصفحة عمدًا. نصوص إسناد المصدر والحدود تُستكمل عند ربطهما فعلًا، لا قبل ذلك.</p>
+    <p><strong>غير منشور — بانتظار قرار صاحب المشروع.</strong> مؤشر الإضاءة الليلية في سوريا؛ الأرقام مجمّعات شهرية حقيقية من ملف البيانات، وشعلة الغاز غير محجوبة بعد، والقيم ناقصة التغطية محجوبة وليست صفرًا.</p>
+    <p class="footer-sub">الخريطة تخطيطية بمواقع تقريبية وليست حدودًا إدارية؛ التجميع تمّ على المحافظات الحقيقية. إسناد المصدر والحدود يُستكمل عند النشر بقرار صريح.</p>
   </div>
 </footer>
 
