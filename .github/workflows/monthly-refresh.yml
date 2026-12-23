@@ -1,0 +1,257 @@
+name: monthly-refresh
+
+on:
+  schedule:
+    # 05:17 UTC on the 12th of each month. Black Marble VNP46A3 monthly
+    # composites for month M are typically published around the 10th of
+    # M+1, so this runs after the latest complete month should be live.
+    - cron: '17 5 12 * *'
+  workflow_dispatch:
+    inputs:
+      target_month:
+        description: 'Target month YYYY-MM (blank = latest complete month)'
+        required: false
+        type: string
+      force:
+        description: 'Re-run even if the target month is already published'
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: monthly-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            pyproject.toml
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Install package
+        run: python -m pip install -e .
+
+      - name: Resolve target month and published state
+        id: plan
+        env:
+          INPUT_TARGET_MONTH: ${{ inputs.target_month }}
+          INPUT_FORCE: ${{ inputs.force }}
+        run: |
+          python - <<'PY'
+          import calendar
+          import datetime as dt
+          import json
+          import os
+          import pathlib
+          import re
+
+          target = (os.environ.get('INPUT_TARGET_MONTH') or '').strip()
+          force = (os.environ.get('INPUT_FORCE') or '').strip().lower() == 'true'
+          if target:
+              if not re.fullmatch(r'\d{4}-(0[1-9]|1[0-2])', target):
+                  raise SystemExit(f'Invalid target_month {target!r}; expected YYYY-MM')
+          else:
+              today = dt.datetime.now(dt.timezone.utc).date()
+              first_of_this_month = today.replace(day=1)
+              last_day_prev = first_of_this_month - dt.timedelta(days=1)
+              target = f'{last_day_prev.year:04d}-{last_day_prev.month:02d}'
+          year, month = map(int, target.split('-'))
+          days = calendar.monthrange(year, month)[1]
+          start = f'{target}-01'
+          end = f'{target}-{days:02d}'
+
+          # Already published? The committed headline series carries one row
+          # per month; a row for the target month means this refresh is done.
+          published = False
+          series_path = pathlib.Path('data/series/syria_headline_monthly.csv')
+          if series_path.exists():
+              for line in series_path.read_text().splitlines()[1:]:
+                  if line.split(',')[0].strip() == target:
+                      published = True
+                      break
+          should_run = force or not published
+          print(f'target_month={target} start={start} end={end}')
+          print(f'already_published={published} force={force} should_run={should_run}')
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as fh:
+              fh.write(f'target_month={target}\n')
+              fh.write(f'start={start}\n')
+              fh.write(f'end={end}\n')
+              fh.write(f'already_published={str(published).lower()}\n')
+              fh.write(f'should_run={str(should_run).lower()}\n')
+          summary = pathlib.Path(os.environ['GITHUB_STEP_SUMMARY'])
+          with summary.open('a') as fh:
+              fh.write(f'## Monthly refresh plan\n\n')
+              fh.write(f'- Target month: `{target}` ({start} to {end})\n')
+              fh.write(f'- Already published: `{published}`\n')
+              fh.write(f'- Force: `{force}`\n')
+              fh.write(f'- Will refresh: `{should_run}`\n')
+          PY
+
+      - name: Skip notice
+        if: steps.plan.outputs.should_run != 'true'
+        run: |
+          echo "Target month ${{ steps.plan.outputs.target_month }} is already published; nothing to do. Re-run with force=true to rebuild it."
+
+      - name: Download Black Marble tiles
+        if: steps.plan.outputs.should_run == 'true'
+        env:
+          EARTHDATA_TOKEN: ${{ secrets.EARTHDATA_TOKEN }}
+        run: |
+          if [ -z "$EARTHDATA_TOKEN" ]; then
+            echo "::error::EARTHDATA_TOKEN secret is not set. Add it under Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+          python -m nightlights.cli download \
+            --start "${{ steps.plan.outputs.start }}" \
+            --end "${{ steps.plan.outputs.end }}" \
+            --bbox syria
+
+      - name: Compute monthly metrics
+        if: steps.plan.outputs.should_run == 'true'
+        run: |
+          python -m nightlights.cli monthly \
+            --start "${{ steps.plan.outputs.start }}" \
+            --end "${{ steps.plan.outputs.end }}"
+
+      - name: Rebuild indicator
+        if: steps.plan.outputs.should_run == 'true'
+        run: python -m nightlights.cli indicator
+
+      - name: Validate outputs
+        if: steps.plan.outputs.should_run == 'true'
+        run: |
+          python - <<'PY'
+          import csv
+          import json
+          import pathlib
+          import sys
+
+          target = '${{ steps.plan.outputs.target_month }}'
+          problems = []
+
+          def check(cond, message):
+              print(('OK  ' if cond else 'FAIL') + ' ' + message)
+              if not cond:
+                  problems.append(message)
+
+          series_path = pathlib.Path('data/series/syria_headline_monthly.csv')
+          check(series_path.exists(), f'{series_path} exists')
+          rows = []
+          if series_path.exists():
+              with series_path.open(newline='') as fh:
+                  rows = list(csv.DictReader(fh))
+              months = [r['month'] for r in rows]
+              check(target in months, f'headline series contains {target}')
+              check(months == sorted(months), 'headline series months are sorted')
+              check(len(months) == len(set(months)), 'headline series months are unique')
+              for row in rows:
+                  for col in ('mean_radiance', 'median_radiance', 'lit_fraction'):
+                      try:
+                          value = float(row[col])
+                      except (KeyError, TypeError, ValueError):
+                          check(False, f"{row.get('month')} {col} is numeric")
+                          continue
+                      if col == 'lit_fraction':
+                          check(0.0 <= value <= 1.0, f"{row['month']} lit_fraction in [0,1]")
+                      else:
+                          check(value >= 0.0, f"{row['month']} {col} >= 0")
+
+          latest_path = pathlib.Path('data/series/latest.json')
+          check(latest_path.exists(), f'{latest_path} exists')
+          if latest_path.exists() and rows:
+              latest = json.loads(latest_path.read_text())
+              check(latest.get('month') == rows[-1]['month'],
+                    'latest.json month matches last headline row')
+
+          for name in ('syria_governorate_monthly.csv', 'syria_city_monthly.csv'):
+              path = pathlib.Path('data/series') / name
+              check(path.exists(), f'{path} exists')
+              if path.exists():
+                  with path.open(newline='') as fh:
+                      months = {r['month'] for r in csv.DictReader(fh)}
+                  check(target in months, f'{name} contains {target}')
+
+          site_data = pathlib.Path('site/data')
+          check(site_data.is_dir(), 'site/data directory exists')
+          if site_data.is_dir():
+              check(any(site_data.iterdir()), 'site/data is not empty')
+
+          if problems:
+              print(f'\n{len(problems)} validation problem(s):')
+              for p in problems:
+                  print(f' - {p}')
+              sys.exit(1)
+          print('\nAll output checks passed.')
+          PY
+
+      - name: Run tests
+        if: steps.plan.outputs.should_run == 'true'
+        run: python -m pytest -q
+
+      - name: Commit refreshed data
+        if: steps.plan.outputs.should_run == 'true'
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          # Only derived, publishable outputs are committed. Raw tiles and
+          # intermediates stay out of git (see .gitignore).
+          git add data/series site/data
+          if git diff --cached --quiet; then
+            echo 'No changes to commit.'
+            echo 'committed=false' >> "$GITHUB_OUTPUT"
+          else
+            git commit -m "data: monthly refresh for ${{ steps.plan.outputs.target_month }}"
+            git push origin HEAD:main
+            echo 'committed=true' >> "$GITHUB_OUTPUT"
+          fi
+        id: commit
+
+      - name: Job summary
+        if: always() && steps.plan.outputs.should_run == 'true'
+        run: |
+          {
+            echo ''
+            echo "- Committed: \`${{ steps.commit.outputs.committed }}\`"
+            echo "- Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Open issue on failure
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          title="Monthly refresh failed for ${{ steps.plan.outputs.target_month || 'unknown month' }}"
+          body=$(cat <<EOF
+          The monthly-refresh workflow failed.
+
+          - Target month: ${{ steps.plan.outputs.target_month || 'unknown (planning step failed)' }}
+          - Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          - Trigger: ${{ github.event_name }}
+
+          Common causes: the Black Marble composite for the target month is not
+          published yet, the EARTHDATA_TOKEN secret expired, or an upstream
+          schema change. Check the failed step logs, fix, and re-run the
+          workflow manually (force=true if the month was partially published).
+          EOF
+          )
+          existing=$(gh issue list --state open --search "in:title $title" --json number --jq '.[0].number // empty')
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --body "Failed again: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          else
+            gh issue create --title "$title" --body "$body"
+          fi
