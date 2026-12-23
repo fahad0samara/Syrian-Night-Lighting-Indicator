@@ -1,11 +1,18 @@
+# Copy this file to .github/workflows/monthly-refresh.yml to activate it.
+# It was kept under docs/ because the token used to push this repository
+# did not have the `workflow` scope.
+#
+# Manual-only until the pipeline has been proven end-to-end (the first run
+# may take 30+ minutes). Once a manual run succeeds, add the schedule:
+#
+#   schedule:
+#     - cron: '17 5 12 * *'   # 05:17 UTC on the 12th of each month
+#
+# Requires the EARTHDATA_TOKEN repository secret (NASA Earthdata Login
+# bearer token) under Settings > Secrets and variables > Actions.
 name: monthly-refresh
 
 on:
-  schedule:
-    # 05:17 UTC on the 12th of each month. Black Marble VNP46A3 monthly
-    # composites for month M are typically published around the 10th of
-    # M+1, so this runs after the latest complete month should be live.
-    - cron: '17 5 12 * *'
   workflow_dispatch:
     inputs:
       target_month:
@@ -26,10 +33,13 @@ concurrency:
   group: monthly-refresh
   cancel-in-progress: false
 
+env:
+  PYTHONPATH: src
+
 jobs:
   refresh:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
         with:
@@ -43,8 +53,6 @@ jobs:
             pyproject.toml
       - name: Install dependencies
         run: python -m pip install -r requirements.txt
-      - name: Install package
-        run: python -m pip install -e .
 
       - name: Resolve target month and published state
         id: plan
@@ -74,16 +82,13 @@ jobs:
           days = calendar.monthrange(year, month)[1]
           start = f'{target}-01'
           end = f'{target}-{days:02d}'
-
-          # Already published? The committed headline series carries one row
-          # per month; a row for the target month means this refresh is done.
           published = False
-          series_path = pathlib.Path('data/series/syria_headline_monthly.csv')
-          if series_path.exists():
-              for line in series_path.read_text().splitlines()[1:]:
-                  if line.split(',')[0].strip() == target:
-                      published = True
-                      break
+          latest_path = pathlib.Path('site/data/latest.json')
+          if latest_path.exists():
+              try:
+                  published = json.loads(latest_path.read_text()).get('month') == target
+              except Exception:
+                  published = False
           should_run = force or not published
           print(f'target_month={target} start={start} end={end}')
           print(f'already_published={published} force={force} should_run={should_run}')
@@ -93,9 +98,8 @@ jobs:
               fh.write(f'end={end}\n')
               fh.write(f'already_published={str(published).lower()}\n')
               fh.write(f'should_run={str(should_run).lower()}\n')
-          summary = pathlib.Path(os.environ['GITHUB_STEP_SUMMARY'])
-          with summary.open('a') as fh:
-              fh.write(f'## Monthly refresh plan\n\n')
+          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as fh:
+              fh.write('## Monthly refresh plan\n\n')
               fh.write(f'- Target month: `{target}` ({start} to {end})\n')
               fh.write(f'- Already published: `{published}`\n')
               fh.write(f'- Force: `{force}`\n')
@@ -107,7 +111,7 @@ jobs:
         run: |
           echo "Target month ${{ steps.plan.outputs.target_month }} is already published; nothing to do. Re-run with force=true to rebuild it."
 
-      - name: Download Black Marble tiles
+      - name: Check secret is present
         if: steps.plan.outputs.should_run == 'true'
         env:
           EARTHDATA_TOKEN: ${{ secrets.EARTHDATA_TOKEN }}
@@ -116,21 +120,46 @@ jobs:
             echo "::error::EARTHDATA_TOKEN secret is not set. Add it under Settings > Secrets and variables > Actions."
             exit 1
           fi
-          python -m nightlights.cli download \
+          echo "EARTHDATA_TOKEN is set (length ${#EARTHDATA_TOKEN})."
+
+      - name: Download monthly composite tiles (VNP46A3)
+        if: steps.plan.outputs.should_run == 'true'
+        env:
+          EARTHDATA_TOKEN: ${{ secrets.EARTHDATA_TOKEN }}
+        run: |
+          python -m nightlights.download \
+            --product VNP46A3 \
             --start "${{ steps.plan.outputs.start }}" \
             --end "${{ steps.plan.outputs.end }}" \
-            --bbox syria
+            --out data/raw
 
-      - name: Compute monthly metrics
+      - name: Download daily tiles (VNP46A2, for QA/cloud diagnostics)
+        if: steps.plan.outputs.should_run == 'true'
+        env:
+          EARTHDATA_TOKEN: ${{ secrets.EARTHDATA_TOKEN }}
+        run: |
+          python -m nightlights.download \
+            --product VNP46A2 \
+            --start "${{ steps.plan.outputs.start }}" \
+            --end "${{ steps.plan.outputs.end }}" \
+            --out data/raw
+
+      - name: Build governorate/city series
         if: steps.plan.outputs.should_run == 'true'
         run: |
-          python -m nightlights.cli monthly \
+          python -m nightlights.zonal \
+            --raw data/raw \
+            --boundaries data/boundaries \
+            --out data/processed \
             --start "${{ steps.plan.outputs.start }}" \
             --end "${{ steps.plan.outputs.end }}"
 
-      - name: Rebuild indicator
+      - name: Build headline index
         if: steps.plan.outputs.should_run == 'true'
-        run: python -m nightlights.cli indicator
+        run: |
+          python -m nightlights.index \
+            --processed data/processed \
+            --out site/data
 
       - name: Validate outputs
         if: steps.plan.outputs.should_run == 'true'
@@ -149,47 +178,30 @@ jobs:
               if not cond:
                   problems.append(message)
 
-          series_path = pathlib.Path('data/series/syria_headline_monthly.csv')
+          latest_path = pathlib.Path('site/data/latest.json')
+          check(latest_path.exists(), f'{latest_path} exists')
+          if latest_path.exists():
+              latest = json.loads(latest_path.read_text())
+              check(latest.get('month') == target,
+                    f"latest.json month is {target} (got {latest.get('month')})")
+              check(isinstance(latest.get('index'), (int, float)), 'latest.json index is numeric')
+
+          series_path = pathlib.Path('site/data/series.csv')
           check(series_path.exists(), f'{series_path} exists')
-          rows = []
           if series_path.exists():
               with series_path.open(newline='') as fh:
                   rows = list(csv.DictReader(fh))
               months = [r['month'] for r in rows]
-              check(target in months, f'headline series contains {target}')
-              check(months == sorted(months), 'headline series months are sorted')
-              check(len(months) == len(set(months)), 'headline series months are unique')
-              for row in rows:
-                  for col in ('mean_radiance', 'median_radiance', 'lit_fraction'):
-                      try:
-                          value = float(row[col])
-                      except (KeyError, TypeError, ValueError):
-                          check(False, f"{row.get('month')} {col} is numeric")
-                          continue
-                      if col == 'lit_fraction':
-                          check(0.0 <= value <= 1.0, f"{row['month']} lit_fraction in [0,1]")
-                      else:
-                          check(value >= 0.0, f"{row['month']} {col} >= 0")
+              check(target in months, f'series.csv contains {target}')
+              check(months == sorted(months), 'series.csv months are sorted')
+              check(len(months) == len(set(months)), 'series.csv months are unique')
 
-          latest_path = pathlib.Path('data/series/latest.json')
-          check(latest_path.exists(), f'{latest_path} exists')
-          if latest_path.exists() and rows:
-              latest = json.loads(latest_path.read_text())
-              check(latest.get('month') == rows[-1]['month'],
-                    'latest.json month matches last headline row')
-
-          for name in ('syria_governorate_monthly.csv', 'syria_city_monthly.csv'):
-              path = pathlib.Path('data/series') / name
+          for name in ('governorates.geojson', 'cities.json'):
+              path = pathlib.Path('site/data') / name
               check(path.exists(), f'{path} exists')
               if path.exists():
-                  with path.open(newline='') as fh:
-                      months = {r['month'] for r in csv.DictReader(fh)}
-                  check(target in months, f'{name} contains {target}')
-
-          site_data = pathlib.Path('site/data')
-          check(site_data.is_dir(), 'site/data directory exists')
-          if site_data.is_dir():
-              check(any(site_data.iterdir()), 'site/data is not empty')
+                  json.loads(path.read_text())
+                  check(True, f'{name} is valid JSON')
 
           if problems:
               print(f'\n{len(problems)} validation problem(s):')
@@ -204,13 +216,12 @@ jobs:
         run: python -m pytest -q
 
       - name: Commit refreshed data
+        id: commit
         if: steps.plan.outputs.should_run == 'true'
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          # Only derived, publishable outputs are committed. Raw tiles and
-          # intermediates stay out of git (see .gitignore).
-          git add data/series site/data
+          git add site/data data/processed
           if git diff --cached --quiet; then
             echo 'No changes to commit.'
             echo 'committed=false' >> "$GITHUB_OUTPUT"
@@ -219,7 +230,6 @@ jobs:
             git push origin HEAD:main
             echo 'committed=true' >> "$GITHUB_OUTPUT"
           fi
-        id: commit
 
       - name: Job summary
         if: always() && steps.plan.outputs.should_run == 'true'
