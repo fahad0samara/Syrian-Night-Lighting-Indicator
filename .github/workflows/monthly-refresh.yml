@@ -50,6 +50,32 @@
 #   pipeline step, the pipeline did not run to completion or wrote
 #   somewhere else, and that is the bug to fix.
 #
+# OUTPUT SCHEMA (what "Validate outputs" below checks)
+#   These are the pipeline's real field names -- do not invent others:
+#     site/data/latest.json
+#       schema_version, dataset, period (YYYY-MM), product, layer,
+#       generated_at, flare_masked, method_summary, provenance_file,
+#       coverage {tiles_expected, tiles_found, tiles_missing},
+#       national {governorates_with_data, index_total, index_mean,
+#                 valid_pixel_fraction_mean},
+#       governorates[] {adm1_pcode, name_en, index, valid_pixel_fraction,
+#                       radiance_sum, radiance_mean, lit_area_km2,
+#                       valid_area_km2, coverage_fraction},
+#       cities[] (same shape, adm2_pcode)
+#       There is NO `month` key and NO top-level `index` key: the period
+#       is `period`, the headline numbers live under `national`.
+#     site/data/series.csv
+#       period, product, layer, adm1_pcode, name_en, index, radiance_sum,
+#       radiance_mean, lit_area_km2, valid_area_km2, valid_pixel_fraction,
+#       coverage_fraction, flare_masked
+#       One row per (period, governorate). The period column is `period`,
+#       not `month`.
+#     site/data/governorates.geojson  FeatureCollection, one feature per
+#       governorate, properties carry the same fields as series.csv.
+#     site/data/cities.json           {period, product, cities: [...]}
+#     data/processed/aggregates.jsonl one JSON object per (period,
+#       governorate) -- the append-only store the site data derives from.
+#
 # TRIGGER
 #   Manual only (workflow_dispatch). Inputs:
 #     period   YYYY-MM, blank = latest complete month (UTC)
@@ -134,7 +160,8 @@ jobs:
           latest = pathlib.Path('site/data/latest.json')
           if latest.exists():
               try:
-                  published = json.loads(latest.read_text()).get('month') == period
+                  # latest.json key is `period`, not `month`.
+                  published = json.loads(latest.read_text()).get('period') == period
               except Exception as exc:
                   print(f'Could not read {latest}: {exc}')
           should = force or not published
@@ -206,42 +233,71 @@ jobs:
       - name: Validate outputs
         env:
           PERIOD: ${{ needs.discover.outputs.period }}
+          PRODUCT: ${{ needs.discover.outputs.product }}
         run: |
           python3 - <<'PY'
           import csv, json, os, pathlib, sys
-          period = os.environ['PERIOD']
+          period, product = os.environ['PERIOD'], os.environ['PRODUCT']
           problems = []
           def check(cond, msg):
               print(('OK  ' if cond else 'FAIL') + ' ' + msg)
               if not cond:
                   problems.append(msg)
+          def is_num(v):
+              return isinstance(v, (int, float)) and not isinstance(v, bool)
           latest = pathlib.Path('site/data/latest.json')
           check(latest.exists(), 'site/data/latest.json exists')
           if latest.exists():
               data = json.loads(latest.read_text())
-              check(data.get('month') == period,
-                    f"latest.json month == {period} (got {data.get('month')})")
-              check(isinstance(data.get('index'), (int, float)),
-                    'latest.json index is numeric')
-              print('latest.json:', json.dumps(data)[:500])
+              check(data.get('period') == period,
+                    f"latest.json period == {period} (got {data.get('period')})")
+              check(data.get('product') == product,
+                    f"latest.json product == {product} (got {data.get('product')})")
+              national = data.get('national') or {}
+              check(is_num(national.get('index_total')),
+                    'latest.json national.index_total is numeric')
+              check(is_num(national.get('index_mean')),
+                    'latest.json national.index_mean is numeric')
+              govs = data.get('governorates') or []
+              check(len(govs) > 0, 'latest.json governorates is non-empty')
+              check(all(is_num(g.get('index')) for g in govs),
+                    'every governorate index is numeric')
+              print('national:', json.dumps(national))
           series = pathlib.Path('site/data/series.csv')
           check(series.exists(), 'site/data/series.csv exists')
           if series.exists():
               with series.open(newline='') as fh:
-                  months = [row['month'] for row in csv.DictReader(fh)]
-              check(period in months, f'series.csv contains {period}')
-              check(months == sorted(months) and len(months) == len(set(months)),
-                    'series.csv months are sorted and unique')
-          for name in ('governorates.geojson', 'cities.json'):
-              path = pathlib.Path('site/data') / name
-              check(path.exists(), f'site/data/{name} exists')
-              if path.exists():
-                  json.loads(path.read_text())
-                  check(True, f'{name} is valid JSON')
+                  rows = list(csv.DictReader(fh))
+              periods = [row['period'] for row in rows]
+              check(period in periods, f'series.csv contains period {period}')
+              pairs = [(row['period'], row['adm1_pcode']) for row in rows]
+              check(len(pairs) == len(set(pairs)),
+                    'series.csv (period, adm1_pcode) pairs are unique')
+          geo = pathlib.Path('site/data/governorates.geojson')
+          check(geo.exists(), 'site/data/governorates.geojson exists')
+          if geo.exists():
+              fc = json.loads(geo.read_text())
+              check(fc.get('type') == 'FeatureCollection'
+                    and len(fc.get('features') or []) > 0,
+                    'governorates.geojson is a non-empty FeatureCollection')
+          cities = pathlib.Path('site/data/cities.json')
+          check(cities.exists(), 'site/data/cities.json exists')
+          if cities.exists():
+              payload = json.loads(cities.read_text())
+              check(payload.get('period') == period,
+                    f"cities.json period == {period} (got {payload.get('period')})")
+              check(len(payload.get('cities') or []) > 0,
+                    'cities.json cities is non-empty')
           for name in ('aggregates.jsonl', 'governorates.csv', 'cities.csv',
                        'summary.json'):
               path = pathlib.Path('data/processed') / name
               check(path.exists(), f'data/processed/{name} exists')
+          agg = pathlib.Path('data/processed/aggregates.jsonl')
+          if agg.exists():
+              records = [json.loads(line) for line in agg.read_text().splitlines()
+                         if line.strip()]
+              check(any(r.get('period') == period for r in records),
+                    f'aggregates.jsonl contains period {period}')
           if problems:
               print(f'\n{len(problems)} validation problem(s)')
               sys.exit(1)
@@ -295,10 +351,8 @@ jobs:
             echo "- Published period: \`$PERIOD\`"
             echo "- Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
             if [ -f site/data/latest.json ]; then
-              echo '- site/data/latest.json:'
-              echo '```json'
-              cat site/data/latest.json
-              echo '```'
+              echo '- site/data/latest.json (national):'
+              python3 -c "import json; d=json.load(open('site/data/latest.json')); print(json.dumps({k: d.get(k) for k in ('period','product','layer','generated_at','national')}, indent=2))"
             fi
           } >> "$GITHUB_STEP_SUMMARY"
 
