@@ -197,6 +197,65 @@ BOUNDARY_ATTRIBUTION = (
     "geometry used as fetched, no simplification for analysis. "
     "Boundaries and names do not imply any position on legal status."
 )
+
+# NASA Black Marble acknowledgement + citation (LAADS DAAC requests both
+# when its data or derived results are published; the data are openly
+# shared without restriction on subsequent use or redistribution).
+# Citations/DOIs verified 2026-12-23 against the LAADS DAAC product page
+# for VJ146A3 (ladsweb.modaps.eosdis.nasa.gov) and the Earthdata catalog
+# record for VNP46A3. Cite the product/version actually ingested; an
+# unknown product gets the acknowledgement without an invented DOI.
+NASA_PRODUCT_CITATIONS = {
+    "VJ146A3": {
+        "doi": "10.5067/VIIRS/VJ146A3.002",
+        "citation": (
+            "NASA VIIRS Land Science Investigator-led Processing System. "
+            "(2025). VIIRS/JPSS1 Lunar BRDF-Adjusted Nighttime Lights "
+            "Monthly L3 Global 15 arc second Linear Lat Lon Grid "
+            "[Dataset]. NASA Level 1 and Atmosphere Archive and "
+            "Distribution System Distributed Active Archive Center. "
+            "https://doi.org/10.5067/VIIRS/VJ146A3.002"
+        ),
+    },
+    "VNP46A3": {
+        "doi": "10.5067/VIIRS/VNP46A3.002",
+        "citation": (
+            "NASA VIIRS Land Science Investigator-led Processing System. "
+            "(2025). VIIRS/NPP Lunar BRDF-Adjusted Nighttime Lights "
+            "Monthly L3 Global 15 arc second Linear Lat Lon Grid "
+            "[Dataset]. NASA Level 1 and Atmosphere Archive and "
+            "Distribution System Distributed Active Archive Center. "
+            "https://doi.org/10.5067/VIIRS/VNP46A3.002"
+        ),
+    },
+}
+
+
+def nasa_attribution(product: str) -> dict[str, Any]:
+    """Acknowledgement + citation block that travels with every output."""
+    entry = NASA_PRODUCT_CITATIONS.get(str(product), {})
+    return {
+        "acknowledgement": (
+            f"Nighttime-light inputs are from NASA Black Marble {product} "
+            "version 2.0, obtained from the NASA Level 1 and Atmosphere "
+            "Archive and Distribution System Distributed Active Archive "
+            "Center (LAADS DAAC) via NASA Earthdata. LAADS DAAC data are "
+            "openly shared without restriction on subsequent use or "
+            "redistribution; acknowledgement and citation are requested. "
+            "Governorate aggregation, indicator calculations and "
+            "interpretation are by this project and are not NASA "
+            "products. Acknowledgement does not imply NASA endorsement."
+        ),
+        "product": str(product),
+        "version": "2.0",
+        "provider": "NASA Earthdata / LAADS DAAC",
+        "doi": entry.get("doi"),
+        "citation": entry.get("citation"),
+        "terms": (
+            "Openly shared without restriction; acknowledgement and "
+            "citation requested"
+        ),
+    }
 # The bearer token may only ever be sent to these NASA host suffixes.
 AUTH_HOST_SUFFIXES = (
     ".earthdatacloud.nasa.gov",
@@ -3058,6 +3117,7 @@ def write_site_data(
         **dict(latest_doc),
         **_headline_fields(latest_period, rows),
         "layer_role": layer_role(layer),
+        "attribution": nasa_attribution(str(product)),
         "latest_period": latest_period,
         "run_period": run_period,
         "generated_at": generated_at,
@@ -3077,8 +3137,11 @@ def write_site_data(
     for period in sorted(series_docs):
         doc = series_docs[period]
         for r in doc["rows"]:
+            _attr = nasa_attribution(str(doc["product"]))
             series_rows.append({"period": doc["period"],
                                 "product": doc["product"],
+                                "source_doi": _attr["doi"],
+                                "source_citation": _attr["citation"],
                                 "layer": doc["layer"],
                                 "layer_role": layer_role(doc["layer"]),
                                 **r})
@@ -3126,12 +3189,16 @@ def write_site_data(
         "period": latest_period, "product": product, "layer": layer,
         "layer_role": layer_role(layer),
         "attribution": "Boundaries: UN OCHA / UNCS via HDX (CC BY-IGO); "
-        "coordinates rounded to 5 decimals for display.",
+        "coordinates rounded to 5 decimals for display. "
+        + nasa_attribution(str(product))["acknowledgement"] + " "
+        + (nasa_attribution(str(product))["citation"] or ""),
+        "source_attribution": nasa_attribution(str(product)),
         "features": features}, ensure_ascii=False) + "\n")
     _atomic_write_text(site_dir / "cities.json", json.dumps({
         "generated_at": generated_at, "period": latest_period,
         "product": product, "layer": layer,
         "layer_role": layer_role(layer),
+        "attribution": nasa_attribution(str(product)),
         "note": "Governorate label points (largest-ring centroids) for "
         "map labelling; not city locations or city measurements.",
         "cities": cities}, ensure_ascii=False, indent=2) + "\n")
@@ -3527,6 +3594,7 @@ def run_monthly(
         "layer": config.layer,
         "layer_role": layer_role(config.layer),
         "generated_at": generated_at,
+        "attribution": nasa_attribution(config.product),
         "pipeline_version": PIPELINE_VERSION,
         "pipeline_code_sha256": input_fingerprint["pipeline_code_sha256"],
         "input_fingerprint": input_fingerprint,
@@ -3578,6 +3646,7 @@ def run_monthly(
         "generated_at": generated_at,
         "flare_masked": True,
         "flare_mask": flare_summary,
+        "attribution": nasa_attribution(config.product),
         **_headline_fields(period, rows),
         "method_summary": method["sol_definition"],
         "provenance_file": paths["provenance"].name,
