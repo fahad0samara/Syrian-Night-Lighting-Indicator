@@ -236,6 +236,21 @@ jobs:
               errors.append("no national row")
           elif latest.get("index") != national.get("sol"):
               errors.append("index != national sol")
+          nat = latest.get("national") or {}
+          if nat.get("index_total") != (national or {}).get("sol"):
+              errors.append("national.index_total != national sol")
+          if nat.get("index_mean") != (national or {}).get("mean_radiance"):
+              errors.append("national.index_mean != national mean_radiance")
+          govs = latest.get("governorates")
+          rows_gov = [r for r in latest.get("rows", []) if r.get("level") == "governorate"]
+          if not isinstance(govs, list) or len(govs) != len(rows_gov) or len(govs) != 14:
+              errors.append(f"governorates must list 14, got {len(govs) if isinstance(govs, list) else govs!r}")
+          else:
+              for g, r in zip(govs, rows_gov):
+                  if not g.get("adm1_pcode") or g["adm1_pcode"] != r.get("pcode_legacy"):
+                      errors.append(f"governorate adm1_pcode mismatch: {g.get('adm1_pcode')!r}")
+                  if g.get("index_total") != r.get("sol") or g.get("index_mean") != r.get("mean_radiance"):
+                      errors.append(f"governorate {g.get('adm1_pcode')} index mismatch")
           if errors:
               print("::error::Validate outputs: " + "; ".join(errors)); sys.exit(1)
           print(f"outputs valid: period={period} month={latest['month']} index={latest['index']}")

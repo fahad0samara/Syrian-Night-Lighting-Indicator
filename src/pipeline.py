@@ -2358,12 +2358,33 @@ def _headline_fields(period: str, rows: Sequence[Mapping[str, Any]]) -> dict[str
     and the workflow's Validate outputs step cannot drift apart.
     """
     national = next((r for r in rows if r.get("level") == "national"), None)
+
+    def view(row):
+        if row is None:
+            return {"index_total": None, "index_mean": None}
+        return {
+            "adm1_pcode": row.get("pcode_legacy"),
+            "iso3166_2": row.get("iso3166_2"),
+            "name_ar": row.get("name_ar"), "name_en": row.get("name_en"),
+            "status": row.get("status"),
+            "index_total": row.get("sol"),
+            "index_mean": row.get("mean_radiance"),
+            "coverage_share": row.get("coverage_share"),
+            "share_of_national_sol": row.get("share_of_national_sol"),
+            "flare_masked": False,
+        }
+
     return {
         "month": period,
         "index": national.get("sol") if national else None,
         "index_definition": "national SOL (area-weighted radiance "
         "index, nW cm-2 sr-1 * km2); null when withheld by coverage "
-        "gates; month is an alias of period",
+        "gates; month is an alias of period; national.index_total/"
+        "index_mean and governorates[].adm1_pcode/index_total/"
+        "index_mean are views of the same rows, defined here only",
+        "national": view(national),
+        "governorates": [view(r) for r in rows
+                         if r.get("level") == "governorate"],
     }
 
 

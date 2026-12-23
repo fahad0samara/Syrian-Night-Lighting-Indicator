@@ -1119,6 +1119,8 @@ class SiteDataTest(unittest.TestCase):
                  "sol": 10.0, "mean_radiance": 1.0, "coverage_share": 1.0,
                  "share_of_national_sol": 1.0}] + [
             {"level": "governorate", "iso3166_2": r.iso3166_2,
+             "pcode_legacy": r.pcode_legacy, "name_ar": r.name_ar,
+             "name_en": r.name_en,
              "status": "ok", "sol": 1.0, "mean_radiance": 0.5,
              "coverage_share": 0.99, "share_of_national_sol": 0.1}
             for r in refs]
@@ -1140,6 +1142,13 @@ class SiteDataTest(unittest.TestCase):
             self.assertEqual(latest["month"], latest["period"])
             self.assertEqual(latest["index"], 10.0)
             self.assertIn("national SOL", latest["index_definition"])
+            self.assertEqual(latest["national"]["index_total"], 10.0)
+            self.assertEqual(latest["national"]["index_mean"], 1.0)
+            self.assertEqual(len(latest["governorates"]), 14)
+            self.assertEqual(latest["governorates"][0]["adm1_pcode"],
+                             refs[0].pcode_legacy)
+            self.assertEqual(latest["governorates"][0]["index_total"], 1.0)
+            self.assertEqual(latest["governorates"][0]["index_mean"], 0.5)
             geo = json.loads((site / "governorates.geojson").read_text())
             self.assertEqual(len(geo["features"]), 14)
             cities = json.loads((site / "cities.json").read_text())
