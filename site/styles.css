@@ -1,6 +1,6 @@
-/* مؤشر الإضاءة الليلية — سوريا | نموذج داخلي تجريبي
-   لغة لون بروح NASA Black Marble: ذهبي = ازدياد، بنفسجي = خفوت، على ليل شبه أسود.
-   بيانات تجريبية للتصميم فقط — ليست قياسات. بلا مكتبات أو خطوط خارجية. */
+/* مؤشر الإضاءة الليلية — سوريا | غير منشور بعد
+   لغة لون على ليل شبه أسود؛ لون المربع يصف حالة البيانات لا اتجاه الإضاءة.
+   الأرقام تُقرأ من data/latest.json. بلا مكتبات أو خطوط خارجية. */
 
 :root {
   --bg: #07090f;
@@ -56,7 +56,7 @@ body {
 .skip-link:focus { top: 0; }
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: 6px; }
 
-/* شريط التحذير التجريبي */
+/* شريط التحذير */
 .demo-strip {
   background: var(--warn-bg);
   border-bottom: 2px solid var(--warn-border);
@@ -347,3 +347,26 @@ main section { margin: 2.2rem 0; }
   .tile, .skip-link { transition: none; }
   .tile:hover { transform: none; }
 }
+
+/* حالات البيانات الحقيقية: صالحة / جودة منخفضة / محجوبة لنقص التغطية */
+.tile--ok { background: #1b2434; }
+.tile--ok .tile__cat { color: var(--gold-bright); }
+.tile--low_quality { background: radial-gradient(120% 130% at 50% 45%, #4a3482 0%, #34245e 58%, #20163d 100%); }
+.tile--low_quality .tile__cat { color: #d9ccff; }
+.tile--missing_coverage {
+  background: repeating-linear-gradient(45deg, rgba(163,176,194,.16) 0 4px, #11161f 4px 9px);
+  border-style: dashed;
+}
+.tile--missing_coverage .tile__cat { color: var(--faint); }
+.swatch--ok { background: #1b2434; }
+.swatch--low { background: #4a3482; }
+.dot--ok { background: var(--gold); }
+.dot--low_quality { background: var(--violet); }
+.dot--missing_coverage { background: repeating-linear-gradient(45deg, rgba(163,176,194,.5) 0 2px, transparent 2px 5px); border-style: dashed; border-radius: 3px; }
+.detail-verdict .v-ok { color: var(--gold); }
+.detail-verdict .v-low_quality { color: var(--violet); }
+.detail-verdict .v-missing_coverage { color: var(--faint); }
+.gov-item__cat { color: var(--muted); }
+.load-error { border-color: var(--warn-border); background: var(--warn-bg); color: var(--warn-text); font-weight: 700; }
+.national-facts dd { max-width: 34rem; }
+.table-scroll { overflow-x: auto; }
