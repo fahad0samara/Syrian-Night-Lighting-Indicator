@@ -1,6 +1,9 @@
 {
-  "generated_at": "2026-12-23T16:37:46Z",
+  "generated_at": "2026-12-23T19:50:39Z",
   "period": "2026-10",
+  "product": "VJ146A3",
+  "layer": "AllAngle_Composite_Snow_Free",
+  "layer_role": "main",
   "note": "Governorate label points (largest-ring centroids) for map labelling; not city locations or city measurements.",
   "cities": [
     {
@@ -12,7 +15,7 @@
       "lat": 33.51569,
       "point_type": "governorate_label_point_centroid",
       "period": "2026-10",
-      "sol": 3792.1809220652244,
+      "sol": 4197.6115290753905,
       "status": "ok"
     },
     {
@@ -24,8 +27,8 @@
       "lat": 36.22146,
       "point_type": "governorate_label_point_centroid",
       "period": "2026-10",
-      "sol": 10600.946306921564,
-      "status": "low_quality"
+      "sol": 15070.275304018882,
+      "status": "ok"
     },
     {
       "name_ar": "ريف دمشق",
@@ -36,8 +39,8 @@
       "lat": 33.49311,
       "point_type": "governorate_label_point_centroid",
       "period": "2026-10",
-      "sol": null,
-      "status": "missing_coverage"
+      "sol": 15301.118938909996,
+      "status": "ok"
     },
     {
       "name_ar": "حمص",
@@ -48,8 +51,8 @@
       "lat": 34.47615,
       "point_type": "governorate_label_point_centroid",
       "period": "2026-10",
-      "sol": null,
-      "status": "missing_coverage"
+      "sol": 5073.382827139678,
+      "status": "ok"
     },
     {
       "name_ar": "حماة",
@@ -60,8 +63,8 @@
       "lat": 35.22092,
       "point_type": "governorate_label_point_centroid",
       "period": "2026-10",
-      "sol": null,
-      "status": "missing_coverage"
+      "sol": 5125.289546661557,
+      "status": "ok"
     },
     {
       "name_ar": "اللاذقية",
@@ -72,8 +75,8 @@
       "lat": 35.57484,
       "point_type": "governorate_label_point_centroid",
       "period": "2026-10",
-      "sol": 1261.8127580624646,
-      "status": "low_quality"
+      "sol": 1684.8080160245008,
+      "status": "ok"
     },
     {
       "name_ar": "إدلب",
@@ -84,7 +87,7 @@
       "lat": 35.78764,
       "point_type": "governorate_label_point_centroid",
       "period": "2026-10",
-      "sol": 3234.7447377742105,
+      "sol": 4735.154460093551,
       "status": "ok"
     },
     {
@@ -96,8 +99,8 @@
       "lat": 36.49512,
       "point_type": "governorate_label_point_centroid",
       "period": "2026-10",
-      "sol": null,
-      "status": "missing_coverage"
+      "sol": 3850.2399809908256,
+      "status": "ok"
     },
     {
       "name_ar": "دير الزور",
@@ -108,8 +111,8 @@
       "lat": 35.14445,
       "point_type": "governorate_label_point_centroid",
       "period": "2026-10",
-      "sol": null,
-      "status": "missing_coverage"
+      "sol": 2613.601804365657,
+      "status": "ok"
     },
     {
       "name_ar": "طرطوس",
@@ -120,8 +123,8 @@
       "lat": 34.95722,
       "point_type": "governorate_label_point_centroid",
       "period": "2026-10",
-      "sol": 1317.3719929323327,
-      "status": "low_quality"
+      "sol": 1751.7095275558818,
+      "status": "ok"
     },
     {
       "name_ar": "الرقة",
@@ -132,8 +135,8 @@
       "lat": 36.01259,
       "point_type": "governorate_label_point_centroid",
       "period": "2026-10",
-      "sol": null,
-      "status": "missing_coverage"
+      "sol": 6822.421313371158,
+      "status": "ok"
     },
     {
       "name_ar": "درعا",
@@ -144,8 +147,8 @@
       "lat": 32.85265,
       "point_type": "governorate_label_point_centroid",
       "period": "2026-10",
-      "sol": 3168.8302038736424,
-      "status": "low_quality"
+      "sol": 6083.015586016119,
+      "status": "ok"
     },
     {
       "name_ar": "السويداء",
@@ -156,7 +159,7 @@
       "lat": 32.74792,
       "point_type": "governorate_label_point_centroid",
       "period": "2026-10",
-      "sol": 422.44118246034066,
+      "sol": 702.4901683376625,
       "status": "ok"
     },
     {
@@ -168,8 +171,8 @@
       "lat": 33.04403,
       "point_type": "governorate_label_point_centroid",
       "period": "2026-10",
-      "sol": null,
-      "status": "missing_coverage"
+      "sol": 3714.78947958329,
+      "status": "ok"
     }
   ]
 }

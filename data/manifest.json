@@ -1,0 +1,66 @@
+{
+  "schema_version": 1,
+  "dataset": "syrian-night-lighting-indicator",
+  "generated_at": "2026-12-23T19:50:40+00:00",
+  "file_count": 8,
+  "total_bytes": 223255,
+  "total_records": 60,
+  "periods": [
+    "2026-10"
+  ],
+  "latest_period": "2026-10",
+  "files": [
+    {
+      "path": "monthly/2026-10_VJ146A3_AllAngle_Composite_Snow_Free_governorates.csv",
+      "sha256": "9dc740e3c227d9c5f824dec152117a10aa7406bc6d2d5f13aa6e9e9885cd4155",
+      "size_bytes": 11504,
+      "record_count": 15,
+      "period": "2026-10"
+    },
+    {
+      "path": "monthly/2026-10_VJ146A3_AllAngle_Composite_Snow_Free_governorates.json",
+      "sha256": "8c894db8d6eaf1ba63b599f31b9c02a988b8be92e5f415c6566b220b703dc064",
+      "size_bytes": 85748,
+      "record_count": 15,
+      "period": "2026-10"
+    },
+    {
+      "path": "monthly/2026-10_VJ146A3_AllAngle_Composite_Snow_Free_manifest.json",
+      "sha256": "77a1200556498d81927295cc30d1db53d65686b150be8beea15de4e43aa6bb8e",
+      "size_bytes": 3033,
+      "period": "2026-10"
+    },
+    {
+      "path": "monthly/2026-10_VJ146A3_AllAngle_Composite_Snow_Free_provenance.json",
+      "sha256": "abca23937dbc8ea2c285963d43fe3498e24acab70733872050af53359bfe757f",
+      "size_bytes": 62355,
+      "period": "2026-10"
+    },
+    {
+      "path": "monthly/2026-10_VJ146A3_NearNadir_Composite_Snow_Free_governorates.csv",
+      "sha256": "33668c320908d6c0c5bb60d869b5c59ebbd3da3a6f6e9cd2a02bb90824941b32",
+      "size_bytes": 9387,
+      "record_count": 15,
+      "period": "2026-10"
+    },
+    {
+      "path": "monthly/2026-10_VJ146A3_NearNadir_Composite_Snow_Free_governorates.json",
+      "sha256": "6ea5cb49569a68d410c9b5dac8d4676106cbe36bdd3e2e9c3f3463bbe8380955",
+      "size_bytes": 33870,
+      "record_count": 15,
+      "period": "2026-10"
+    },
+    {
+      "path": "monthly/2026-10_VJ146A3_NearNadir_Composite_Snow_Free_manifest.json",
+      "sha256": "c8f05c679478e2c4e2683037cd891fcf4be5e00ca98ceae60734175ba910bf86",
+      "size_bytes": 2701,
+      "period": "2026-10"
+    },
+    {
+      "path": "monthly/2026-10_VJ146A3_NearNadir_Composite_Snow_Free_provenance.json",
+      "sha256": "bb663bde7ca3279c700a6e3aa89a5efdc1067827759f353eb308154996bd8f40",
+      "size_bytes": 14657,
+      "period": "2026-10"
+    }
+  ]
+}

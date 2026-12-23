@@ -1,0 +1,84 @@
+{
+  "schema_version": 1,
+  "dataset": "syrian-night-lighting-indicator",
+  "period": "2026-10",
+  "product": "VJ146A3",
+  "layer": "AllAngle_Composite_Snow_Free",
+  "layer_role": "main",
+  "generated_at": "2026-12-23T19:50:39Z",
+  "input_fingerprint": {
+    "period": "2026-10",
+    "product": "VJ146A3",
+    "layer": "AllAngle_Composite_Snow_Free",
+    "tiles": [
+      "h21v05",
+      "h22v05"
+    ],
+    "lit_thresholds": [
+      1.0,
+      5.0,
+      10.0
+    ],
+    "coverage_gates": [
+      0.8,
+      0.9
+    ],
+    "supersample": 4,
+    "granules": [
+      {
+        "id": "VJ146A3.A2026274.h21v05.002.2026318150409.h5",
+        "sha256": "df0e9c7a2c922bb2550edbc58a906d7f2c213fc89a83b22c0f606c567be412e3"
+      },
+      {
+        "id": "VJ146A3.A2026274.h22v05.002.2026318150417.h5",
+        "sha256": "f7863054ddd499fb3a05d453b28903b0ca3c2cef127eff6251804fd3aadd9a22"
+      }
+    ],
+    "boundary_sha256": "2119d965418a2bc2c43f6bfcd447b90f3337dcebbc1c6231d7590f0972f083de",
+    "expected_boundary_sha256": null,
+    "allow_assumed_layer_metadata": false,
+    "governorates_reference_sha256": "a2192c97812b6718a0b6372fd2aaa3ebd253f7d8e13c27852eb3ffd38cca92ff",
+    "flare_reference_sha256": "cc89d8f827bf5422fb3c499994401b85381ce902762db2f6edb6097eaf04a09b",
+    "flare_provenance_sha256": "f9c2aac23d31c6a5204774e75bb9d48a04d08ba6cb045801d10260e0a47a7ff7",
+    "flare_radius_km": 5.0,
+    "flare_sensitivity_radii_km": [
+      1.4,
+      2.5,
+      5.0,
+      10.0
+    ],
+    "pipeline_version": "0.1.0",
+    "pipeline_code_sha256": "7ba61abefa264c9ba9d48f21c1b5258e50f4ef95173af31a6f2b713bffab1164"
+  },
+  "files": [
+    {
+      "path": "monthly/2026-10_VJ146A3_AllAngle_Composite_Snow_Free_governorates.csv",
+      "sha256": "9dc740e3c227d9c5f824dec152117a10aa7406bc6d2d5f13aa6e9e9885cd4155",
+      "size_bytes": 11504
+    },
+    {
+      "path": "monthly/2026-10_VJ146A3_AllAngle_Composite_Snow_Free_governorates.json",
+      "sha256": "8c894db8d6eaf1ba63b599f31b9c02a988b8be92e5f415c6566b220b703dc064",
+      "size_bytes": 85748
+    },
+    {
+      "path": "monthly/2026-10_VJ146A3_AllAngle_Composite_Snow_Free_provenance.json",
+      "sha256": "abca23937dbc8ea2c285963d43fe3498e24acab70733872050af53359bfe757f",
+      "size_bytes": 62355
+    }
+  ],
+  "raw_granules": [
+    {
+      "producer_granule_id": "VJ146A3.A2026274.h21v05.002.2026318150409.h5",
+      "size_bytes": 95588723,
+      "sha256": "df0e9c7a2c922bb2550edbc58a906d7f2c213fc89a83b22c0f606c567be412e3"
+    },
+    {
+      "producer_granule_id": "VJ146A3.A2026274.h22v05.002.2026318150417.h5",
+      "size_bytes": 102227949,
+      "sha256": "f7863054ddd499fb3a05d453b28903b0ca3c2cef127eff6251804fd3aadd9a22"
+    }
+  ],
+  "boundary_resource_sha256": "2119d965418a2bc2c43f6bfcd447b90f3337dcebbc1c6231d7590f0972f083de",
+  "note": "This run manifest does not hash itself. The committed data/manifest.json (src/manifest.py) covers every aggregate file including this one. Raw granules are fingerprinted here and deleted by the caller; they are never committed."
+}
