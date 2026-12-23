@@ -37,6 +37,19 @@
 #   step is removed, the pipeline fails with:
 #     {"error": "cannot read <granule>.h5: h5py is not installed; ..."}
 #
+# WHERE THE PIPELINE WRITES (read before changing paths)
+#   src/pipeline.py writes to paths relative to the CWD, which in
+#   Actions is the checkout root:
+#     data/processed/   aggregates.jsonl, governorates.csv, cities.csv,
+#                       summary.json  (the append-only aggregate store)
+#     site/data/        series.csv, latest.json, governorates.geojson,
+#                       cities.json    (derived, for the static site)
+#   Both directories are created by the pipeline if missing. Do NOT
+#   "fix" a missing-output failure by pointing the validator or the
+#   artifact at some other directory: if site/data is absent after the
+#   pipeline step, the pipeline did not run to completion or wrote
+#   somewhere else, and that is the bug to fix.
+#
 # TRIGGER
 #   Manual only (workflow_dispatch). Inputs:
 #     period   YYYY-MM, blank = latest complete month (UTC)
@@ -179,13 +192,17 @@ jobs:
         run: |
           # src/pipeline.py monthly is the single end-to-end entry
           # point: it downloads any missing tiles, computes zonal
-          # statistics, rebuilds the index and rewrites site/data +
-          # data/processed. --period / --product are only passed when
-          # set, so the pipeline's own defaults (latest complete
+          # statistics, appends to data/processed/aggregates.jsonl and
+          # rewrites site/data. --period / --product are only passed
+          # when set, so the pipeline's own defaults (latest complete
           # month, VNP46A3) apply otherwise.
+          # Run from the checkout root: output paths are CWD-relative.
+          pwd
           python3 src/pipeline.py monthly \
             ${INPUT_PERIOD:+--period "$INPUT_PERIOD"} \
             ${INPUT_PRODUCT:+--product "$INPUT_PRODUCT"}
+          echo '--- outputs after pipeline ---'
+          ls -la site/data data/processed
       - name: Validate outputs
         env:
           PERIOD: ${{ needs.discover.outputs.period }}
@@ -221,6 +238,10 @@ jobs:
               if path.exists():
                   json.loads(path.read_text())
                   check(True, f'{name} is valid JSON')
+          for name in ('aggregates.jsonl', 'governorates.csv', 'cities.csv',
+                       'summary.json'):
+              path = pathlib.Path('data/processed') / name
+              check(path.exists(), f'data/processed/{name} exists')
           if problems:
               print(f'\n{len(problems)} validation problem(s)')
               sys.exit(1)
