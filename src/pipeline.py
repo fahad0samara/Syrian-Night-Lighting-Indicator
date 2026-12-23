@@ -66,7 +66,6 @@ import json
 import math
 import os
 import re
-import statistics
 import struct
 import sys
 import time
@@ -116,6 +115,10 @@ AUTH_HOST_SUFFIXES = (
     ".eosdis.nasa.gov",
 )
 RETRYABLE_STATUS = frozenset({429, 500, 502, 503, 504})
+# Hard streaming cap per granule when CMR gives no size (a monthly tile
+# is ~100 MB; 1 GiB is generous headroom, not a target). With a CMR
+# size the cap is 2x expected, matching _check_granule_size's ratio.
+MAX_GRANULE_BYTES = 1024 * 1024 * 1024
 MAX_BOUNDARY_BYTES = 100 * 1024 * 1024
 MAX_ZIP_MEMBER_BYTES = 200 * 1024 * 1024
 
@@ -155,6 +158,15 @@ class PipelineConfig:
     # Site data outputs (latest/series/geojson/cities). None via API
     # (tests); CLI defaults to site/data so workflow validation passes.
     site_data_dir: Optional[Path] = None
+    # Methodology 3.1: one frozen boundary version per series. When set,
+    # the fetched/local boundary resource must hash to exactly this
+    # SHA-256 or the run fails before any granule download -- a silent
+    # HDX resource update must never change governorate areas mid-series.
+    expected_boundary_sha256: Optional[str] = None
+    # First-real-file gate: assumed scale/fill attributes (warnings from
+    # black_marble) fail the run unless the operator has verified them
+    # against the actual granule and explicitly allows the assumption.
+    allow_assumed_layer_metadata: bool = False
 
     def validate(self) -> None:
         if self.product not in cmr.PRODUCTS:
@@ -197,6 +209,12 @@ class PipelineConfig:
             raise PipelineError("min_granule_bytes is implausibly small")
         if self.retries < 0 or self.timeout <= 0:
             raise PipelineError("retries must be >= 0 and timeout > 0")
+        if self.expected_boundary_sha256 is not None and not re.fullmatch(
+            r"[0-9a-f]{64}", self.expected_boundary_sha256
+        ):
+            raise PipelineError(
+                "expected_boundary_sha256 must be 64 lowercase hex chars"
+            )
 
 
 # ---------------------------------------------------------------------------
@@ -463,6 +481,39 @@ class Selection:
     warnings: list[str] = field(default_factory=list)
 
 
+def _check_time_coverage(cand: GranuleCandidate, month: str) -> None:
+    """CMR time_start/time_end, when present, must span the whole month."""
+    start, end = month_bounds_utc(month)
+    for label, raw, bound, is_start in (
+        ("time_start", cand.time_start, start, True),
+        ("time_end", cand.time_end, end, False),
+    ):
+        if not raw:
+            continue
+        try:
+            parsed = datetime.fromisoformat(
+                str(raw).replace("Z", "+00:00")
+            )
+        except ValueError as exc:
+            raise PipelineError(
+                f"granule {cand.producer_granule_id}: unparsable CMR "
+                f"{label} {raw!r}"
+            ) from exc
+        if parsed.tzinfo is None:
+            parsed = parsed.replace(tzinfo=timezone.utc)
+        # Allow the common convention time_end = last instant of month.
+        if is_start and parsed > bound:
+            raise PipelineError(
+                f"granule {cand.producer_granule_id}: CMR time_start "
+                f"{raw} is after month {month} began; partial month"
+            )
+        if not is_start and parsed < bound - timedelta(seconds=1):
+            raise PipelineError(
+                f"granule {cand.producer_granule_id}: CMR time_end "
+                f"{raw} ends before month {month} ended; partial month"
+            )
+
+
 def select_granules(
     candidates: Sequence[GranuleCandidate],
     config: PipelineConfig,
@@ -541,6 +592,15 @@ def select_granules(
                     "in the future; check clock/CMR metadata"
                 )
             chosen.append(pick)
+        collections = {c.collection for c in chosen}
+        if len(collections) > 1:
+            raise PipelineError(
+                f"{month}: tiles come from different collections "
+                f"{sorted(collections)}; mixing collections in one month "
+                "would bake a processing change into the series"
+            )
+        for cand in chosen:
+            _check_time_coverage(cand, month)
         if month != months_to_try[0]:
             warnings.append(
                 f"newest complete month {months_to_try[0]} not fully "
@@ -853,9 +913,22 @@ def download_granule(
                                 "is not HDF5 (magic bytes mismatch) -- "
                                 "likely an auth/login page, not data"
                             )
+                    total += len(chunk)
+                    cap = MAX_GRANULE_BYTES
+                    if candidate.granule_size_mb:
+                        cap = min(
+                            cap,
+                            int(candidate.granule_size_mb * 1_000_000 * 2)
+                            + 1024 * 1024,
+                        )
+                    if total > cap:
+                        raise PipelineError(
+                            f"{candidate.producer_granule_id}: download "
+                            f"exceeds {cap} bytes cap; aborting instead "
+                            "of filling the disk with a wrong/partial file"
+                        )
                     digest.update(chunk)
                     handle.write(chunk)
-                    total += len(chunk)
             if prefix != HDF5_MAGIC:
                 raise PipelineError(
                     f"{candidate.producer_granule_id}: response shorter "
@@ -1626,7 +1699,13 @@ class TileData:
 TileReader = Callable[[Path, str, bm.BBox], TileData]
 
 
-def hdf5_tile_reader(path: Path, layer: str, bbox: bm.BBox) -> TileData:
+def hdf5_tile_reader(
+    path: Path,
+    layer: str,
+    bbox: bm.BBox,
+    *,
+    allow_assumed_layer_metadata: bool = False,
+) -> TileData:
     """Read radiance + QA + Num for one granule window via h5py.
 
     Radiance is read *unmasked* (``keep_quality=None``) because the
@@ -1674,6 +1753,21 @@ def hdf5_tile_reader(path: Path, layer: str, bbox: bm.BBox) -> TileData:
         "num_scale_factor": num_result.layer_metadata.scale_factor,
         "num_fill_value": num_result.layer_metadata.fill_value,
     }
+    assumed = [
+        w for w in (
+            *main.layer_metadata.warnings,
+            *num_result.layer_metadata.warnings,
+        )
+        if "assuming" in w and ("scale_factor" in w or "_FillValue" in w)
+    ]
+    if assumed and not allow_assumed_layer_metadata:
+        raise PipelineError(
+            f"{path.name}: layer scale/fill attributes are assumed, not "
+            f"read from the file ({'; '.join(assumed)}). Verify against "
+            "the real granule (docs/processing.md) and only then re-run "
+            "with --allow-assumed-layer-metadata; a wrong scale would "
+            "silently rescale every published value."
+        )
     warnings = list(main.metadata.warnings)
     warnings.extend(
         f"layer metadata: {w}" for w in main.layer_metadata.warnings
@@ -1894,22 +1988,34 @@ class _Accumulator:
     weighted_pixels: float = 0.0
     valid_pixel_entries: int = 0
     lit_area: dict[float, float] = field(default_factory=dict)
-    radiance_values: list[float] = field(default_factory=list)
-    num_values: list[float] = field(default_factory=list)
+    # (value, area weight) pairs: quantiles are area-weighted, and the
+    # national accumulator gets one entry per pixel (total weight), so
+    # a border pixel split between governorates is never double-counted.
+    radiance_values: list[tuple[float, float]] = field(default_factory=list)
+    num_values: list[tuple[float, float]] = field(default_factory=list)
 
 
-def _percentile(sorted_values: Sequence[float], q: float) -> Optional[float]:
-    if not sorted_values:
+def _weighted_quantile(
+    pairs: Sequence[tuple[float, float]], q: float
+) -> Optional[float]:
+    """Area-weighted quantile of (value, weight) pairs.
+
+    The value at which cumulative weight first reaches ``q`` of the
+    total (lower weighted quantile; q=0.5 is the area-weighted median).
+    """
+    if not pairs:
         return None
-    if len(sorted_values) == 1:
-        return sorted_values[0]
-    rank = q * (len(sorted_values) - 1)
-    low = math.floor(rank)
-    high = math.ceil(rank)
-    if low == high:
-        return sorted_values[int(rank)]
-    frac = rank - low
-    return sorted_values[low] * (1 - frac) + sorted_values[high] * frac
+    ordered = sorted(pairs)
+    total = sum(w for _v, w in ordered)
+    if total <= 0:
+        return None
+    target = q * total
+    cumulative = 0.0
+    for value, weight in ordered:
+        cumulative += weight
+        if cumulative >= target:
+            return value
+    return ordered[-1][0]
 
 
 def aggregate(
@@ -1935,10 +2041,23 @@ def aggregate(
 
     for (row, col), gov_weights in weights.items():
         value = radiance.data[row][col]
+        if value is not None and not math.isfinite(value):
+            value = None  # inf/NaN radiance is missing, never aggregated
         qa_value = quality.data[row][col]
-        qa = int(qa_value) if qa_value is not None else None
+        # Only integral QA flags are recognised; truncating 0.9 -> 0
+        # would fabricate good quality (cf. black_marble._validate_quality).
+        qa = (
+            int(qa_value)
+            if qa_value is not None
+            and math.isfinite(qa_value)
+            and float(qa_value) == int(qa_value)
+            else None
+        )
         num_value = num.data[row][col] if num is not None else None
+        if num_value is not None and not math.isfinite(num_value):
+            num_value = None
         area_per_pixel = row_areas[row]
+        total_weight = sum(gov_weights.values())
         for gov_index, weight in gov_weights.items():
             area = weight * area_per_pixel
             for acc in (accumulators[gov_index], national):
@@ -1950,9 +2069,19 @@ def aggregate(
                     acc.sol_incl_qa1 += area * value
                     acc.area_incl_qa1 += area
                     acc.valid_pixel_entries += 1
-                    acc.radiance_values.append(value)
-                    if num_value is not None and num_value >= 0:
-                        acc.num_values.append(float(num_value))
+                    # National quantile weight = whole pixel share once,
+                    # not once per governorate the pixel touches.
+                    qweight = (
+                        area if acc is not national
+                        else total_weight * area_per_pixel
+                        if gov_index == min(gov_weights) else 0.0
+                    )
+                    if qweight > 0:
+                        acc.radiance_values.append((value, qweight))
+                        if num_value is not None and num_value >= 0:
+                            acc.num_values.append(
+                                (float(num_value), qweight)
+                            )
                     for threshold in config.lit_thresholds:
                         if value > threshold:
                             acc.lit_area[threshold] = (
@@ -1995,7 +2124,7 @@ def aggregate(
         mean_observed = (
             acc.sol / acc.valid_area if acc.valid_area > 0 else None
         )
-        ordered = sorted(acc.radiance_values)
+        ordered = acc.radiance_values
         row: dict[str, Any] = {
             "period": period,
             "product": config.product,
@@ -2013,16 +2142,22 @@ def aggregate(
             "sol_observed": sol_observed,
             "mean_radiance": mean_observed if publish else None,
             "mean_radiance_observed": mean_observed,
-            "median_radiance_valid": (
-                float(statistics.median(ordered)) if ordered else None
-            ),
-            "p95_radiance_valid": _percentile(ordered, 0.95),
+            # Area-weighted quantiles over valid pixels (not pixel-count
+            # medians: border pixels carry fractional area).
+            "median_radiance_valid": _weighted_quantile(ordered, 0.5),
+            "p95_radiance_valid": _weighted_quantile(ordered, 0.95),
+            # Sensitivity sums obey the same coverage withholding as the
+            # headline; observed copies stay for audit.
             "sol_incl_qa1_sensitivity": (
+                acc.sol_incl_qa1
+                if publish and acc.area_incl_qa1 > 0 else None
+            ),
+            "sol_incl_qa1_sensitivity_observed": (
                 acc.sol_incl_qa1 if acc.area_incl_qa1 > 0 else None
             ),
             "mean_incl_qa1_sensitivity": (
                 acc.sol_incl_qa1 / acc.area_incl_qa1
-                if acc.area_incl_qa1 > 0
+                if publish and acc.area_incl_qa1 > 0
                 else None
             ),
             "qa0_valid_share": coverage,
@@ -2031,18 +2166,28 @@ def aggregate(
             "qa1_poor_share": acc.qa1_area / acc.total_area,
             "qa2_gap_filled_share": acc.qa2_area / acc.total_area,
             "qa_other_share": acc.qa_other_area / acc.total_area,
-            "median_num_obs_valid": (
-                float(statistics.median(acc.num_values))
-                if acc.num_values
-                else None
+            "median_num_obs_valid": _weighted_quantile(
+                acc.num_values, 0.5
             ),
             "mean_num_obs_valid": (
-                statistics.fmean(acc.num_values) if acc.num_values else None
+                sum(v * w for v, w in acc.num_values)
+                / sum(w for _v, w in acc.num_values)
+                if acc.num_values else None
             ),
             "weighted_pixel_count": acc.weighted_pixels,
             "valid_pixel_entries": acc.valid_pixel_entries,
             "share_of_national_sol": None,  # filled below
             "flare_masked": False,
+            # Methodology 4.3 headline needs BOTH >=90% area coverage
+            # AND >=95% reference-lit coverage, on a flare-masked
+            # series. Neither exists yet, so no row is headline-
+            # eligible however good its area coverage looks; status
+            # "ok" means area-coverage-ok only.
+            "headline_eligible": False,
+            "headline_blockers": [
+                "flare_mask_not_applied",
+                "reference_lit_coverage_not_evaluated",
+            ],
         }
         for threshold in config.lit_thresholds:
             token = ("%g" % threshold).replace(".", "_")
@@ -2145,6 +2290,64 @@ def _ring_centroid(ring: Sequence[tuple[float, float]]) -> tuple[float, float]:
     return cx / (3 * area2), cy / (3 * area2)
 
 
+def _point_in_ring(point: tuple[float, float], ring: Ring) -> bool:
+    x, y = point
+    inside = False
+    for (x1, y1), (x2, y2) in zip(ring, ring[1:]):
+        if (y1 > y) != (y2 > y):
+            if x < (x2 - x1) * (y - y1) / (y2 - y1) + x1:
+                inside = not inside
+    return inside
+
+
+def _geojson_geometry(rings: Sequence[Ring]) -> dict[str, Any]:
+    """Rebuild Polygon/MultiPolygon grouping from flattened rings.
+
+    Boundary parsing flattens outer rings and holes into one list
+    (even-odd rasterisation does not need the grouping), but GeoJSON
+    does: emitting every ring as its own polygon would turn holes
+    (e.g. an enclave) into filled land on the map.  A ring contained
+    by an odd number of other rings is a hole of the smallest outer
+    ring containing it; even depth means an outer ring.
+    """
+    usable = [r for r in rings if len(r) >= 4]
+    if not usable:
+        raise PipelineError("governorate has no usable boundary ring")
+    def ring_area(ring: Ring) -> float:
+        return abs(sum(
+            x1 * y2 - x2 * y1
+            for (x1, y1), (x2, y2) in zip(ring, ring[1:])
+        )) / 2.0
+    outers: list[Ring] = []
+    holes: list[Ring] = []
+    for ring in usable:
+        depth = sum(
+            1 for other in usable
+            if other is not ring and _point_in_ring(ring[0], other)
+        )
+        (holes if depth % 2 else outers).append(ring)
+    if not outers:
+        raise PipelineError("boundary rings have no outer ring")
+    polygons: list[list[Ring]] = [[outer] for outer in outers]
+    for hole in holes:
+        containers = [
+            poly for poly in polygons
+            if _point_in_ring(hole[0], poly[0])
+        ]
+        if not containers:
+            raise PipelineError("boundary hole ring has no outer ring")
+        min(containers, key=lambda poly: ring_area(poly[0])).append(hole)
+    def rounded(ring: Ring) -> list[list[float]]:
+        pts = [[round(float(x), 5), round(float(y), 5)] for x, y in ring]
+        if pts and pts[0] != pts[-1]:
+            pts.append(list(pts[0]))
+        return pts
+    coords = [[rounded(r) for r in poly] for poly in polygons]
+    if len(coords) == 1:
+        return {"type": "Polygon", "coordinates": coords[0]}
+    return {"type": "MultiPolygon", "coordinates": coords}
+
+
 def write_site_data(
     site_dir: Path,
     *,
@@ -2181,8 +2384,17 @@ def write_site_data(
         for f in sorted(monthly_dir.glob("*_governorates.json")):
             try:
                 doc = json.loads(f.read_text(encoding="utf-8"))
-            except (OSError, json.JSONDecodeError):
-                continue
+            except (OSError, json.JSONDecodeError) as exc:
+                raise PipelineError(
+                    f"prior monthly aggregate {f.name} is unreadable "
+                    f"({exc}); refusing to silently drop it from the "
+                    "published series"
+                ) from exc
+            if not isinstance(doc, Mapping) or "rows" not in doc:
+                raise PipelineError(
+                    f"prior monthly aggregate {f.name} has no rows; "
+                    "refusing to silently drop it from the series"
+                )
             docs[(doc.get("period"), doc.get("product"), doc.get("layer"))] = doc
     docs[(aggregates_doc["period"], aggregates_doc["product"],
           aggregates_doc["layer"])] = aggregates_doc
@@ -2196,18 +2408,8 @@ def write_site_data(
     features = []
     cities = []
     for gov in governorates:
-        rings = []
-        for ring in gov.rings:
-            pts = [[round(float(x), 5), round(float(y), 5)] for x, y in ring]
-            if pts and pts[0] != pts[-1]:
-                pts.append(list(pts[0]))
-            if len(pts) >= 4:
-                rings.append(pts)
         row = by_iso.get(gov.ref.iso3166_2, {})
-        geometry = ({"type": "Polygon", "coordinates": rings}
-                    if len(rings) == 1 else
-                    {"type": "MultiPolygon",
-                     "coordinates": [[r] for r in rings]})
+        geometry = _geojson_geometry(gov.rings)
         features.append({
             "type": "Feature",
             "properties": {
@@ -2351,6 +2553,16 @@ def run_monthly(
             retries=config.retries,
             sleep=sleep,
         )
+    if config.expected_boundary_sha256 is not None:
+        actual = boundary_meta.get("resource_sha256")
+        if actual != config.expected_boundary_sha256:
+            raise PipelineError(
+                "boundary resource SHA-256 "
+                f"{actual} != frozen {config.expected_boundary_sha256}; "
+                "the boundary version changed (methodology 3.1: a new "
+                "boundary version means a new series release, never a "
+                "silent mid-series swap)"
+            )
     governorates = match_governorates(features, refs)
 
     # 3. Download both tiles (token from the environment only).
@@ -2372,12 +2584,28 @@ def run_monthly(
     tiles_data: list[TileData] = []
     granule_records: list[dict[str, Any]] = []
     for item in downloaded:
-        tile_data = tile_reader(item.path, config.layer, PIPELINE_BBOX)
+        if tile_reader is hdf5_tile_reader:
+            tile_data = hdf5_tile_reader(
+                item.path, config.layer, PIPELINE_BBOX,
+                allow_assumed_layer_metadata=(
+                    config.allow_assumed_layer_metadata
+                ),
+            )
+        else:
+            tile_data = tile_reader(item.path, config.layer, PIPELINE_BBOX)
         meta_product = tile_data.metadata.get("product")
         if meta_product and meta_product != config.product:
             raise PipelineError(
                 f"{item.path.name}: HDF5 ShortName {meta_product!r} != "
                 f"expected {config.product!r}"
+            )
+        meta_collection = tile_data.metadata.get("collection")
+        if meta_collection and str(meta_collection).lstrip("0") not in (
+            item.candidate.collection.lstrip("0") or "0",
+        ) and str(meta_collection) != item.candidate.collection:
+            raise PipelineError(
+                f"{item.path.name}: HDF5 collection {meta_collection!r} "
+                f"!= filename collection {item.candidate.collection!r}"
             )
         meta_h, meta_v = (
             tile_data.metadata.get("tile_h"),
@@ -2451,6 +2679,10 @@ def run_monthly(
             for r in granule_records
         ],
         "boundary_sha256": boundary_meta.get("resource_sha256"),
+        "expected_boundary_sha256": config.expected_boundary_sha256,
+        "allow_assumed_layer_metadata": (
+            config.allow_assumed_layer_metadata
+        ),
         "governorates_reference_sha256": refs_meta["reference_sha256"],
         "pipeline_version": PIPELINE_VERSION,
         "pipeline_code_sha256": _code_sha256(),
@@ -2726,6 +2958,16 @@ def build_parser() -> argparse.ArgumentParser:
         "cities.json here (default site/data)",
     )
     monthly.add_argument(
+        "--expected-boundary-sha256", default=None,
+        help="frozen boundary resource SHA-256 (methodology 3.1); "
+        "mismatch fails before any granule download",
+    )
+    monthly.add_argument(
+        "--allow-assumed-layer-metadata", action="store_true",
+        help="allow assumed scale/fill layer attributes after verifying "
+        "them against the real granule (first-file gate)",
+    )
+    monthly.add_argument(
         "--force",
         action="store_true",
         help="rewrite outputs even if identical inputs were ingested",
@@ -2776,6 +3018,10 @@ def main(
             retries=args.retries,
             force=args.force,
             site_data_dir=args.site_data_dir,
+            expected_boundary_sha256=args.expected_boundary_sha256,
+            allow_assumed_layer_metadata=(
+                args.allow_assumed_layer_metadata
+            ),
         )
         summary = run_monthly(
             config,

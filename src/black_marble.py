@@ -525,6 +525,11 @@ def _layer_metadata(
 
     fill_raw = clean.get("_FillValue", clean.get("FillValue"))
     fill = _as_float(fill_raw)
+    if fill_raw is not None and fill is None:
+        warnings.append(
+            f"{name}: _FillValue attribute {fill_raw!r} is not a number; "
+            "treating fill as unknown (verify against first real file)"
+        )
     if fill_raw is None:
         if is_float_dtype:
             fill = float("nan")
@@ -614,6 +619,11 @@ def convert_radiance(
                 converted.append(None)
                 continue
             radiance = number * scale_factor + offset
+            if not math.isfinite(radiance):
+                # Finite raw x finite scale can still overflow to inf;
+                # an infinite radiance must never reach an aggregate.
+                converted.append(None)
+                continue
             if clip_negative and radiance < 0.0:
                 radiance = 0.0
             converted.append(radiance)
@@ -849,9 +859,10 @@ def basic_stats(
     rows by cos(pixel-centre latitude) as a first-order pixel-area
     correction for the lat/lon grid.  A lit-pixel share is only computed
     when the caller supplies ``lit_threshold`` -- no threshold is assumed.
-    A pixel counts as lit at ``radiance >= lit_threshold``, matching
-    ``indicators.lit_area`` (one convention project-wide; see
-    docs/calibration.md on the methodology's ``>`` notation).
+    A pixel counts as lit at ``radiance > lit_threshold`` (strict),
+    matching ``indicators.lit_area``, the pipeline's
+    ``lit_area_km2_gt_*`` fields and docs/methodology.md 3.2 -- one
+    convention project-wide.
     """
     if lit_threshold is not None and (
         isinstance(lit_threshold, bool)
@@ -897,7 +908,7 @@ def basic_stats(
                 weight_total += weight
 
     lit = (
-        sum(1 for v in values if v >= lit_threshold)
+        sum(1 for v in values if v > lit_threshold)
         if lit_threshold is not None
         else None
     )
@@ -1110,6 +1121,11 @@ def read_hdf5_tile(
                 else quality_layer
             )
             _, q_dataset = _find_hdf5_dataset(handle, q_name)
+            if tuple(q_dataset.shape) != tuple(dataset.shape):
+                raise ValueError(
+                    f"quality layer {q_name} shape {tuple(q_dataset.shape)} "
+                    f"does not match radiance shape {tuple(dataset.shape)}"
+                )
             quality = _validate_quality(
                 _slice_to_lists(q_dataset, row0, row1, col0, col1)
             )

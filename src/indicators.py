@@ -88,7 +88,8 @@ class AggregateResult:
 class LitAreaResult:
     """Lit area at one declared radiance threshold.
 
-    A pixel counts as lit when ``radiance >= threshold``.  ``area_km2``
+    A pixel counts as lit when ``radiance > threshold`` (strictly,
+    per docs/methodology.md 3.2: lit means L > 1 / > 5 / > 10).  ``area_km2``
     is ``None`` (unknown, not zero) when there were no valid pixels.
     ``lit_fraction_of_valid`` is the lit share of the *valid* pixel area,
     also ``None`` when there were no valid pixels.
@@ -237,7 +238,7 @@ def lit_area(
     pixel_area_km2: float,
     threshold: float,
 ) -> LitAreaResult:
-    """Area of pixels with ``radiance >= threshold``.
+    """Area of pixels with ``radiance > threshold`` (strict).
 
     Both ``pixel_area_km2`` and ``threshold`` are required keyword
     arguments with no defaults: a lit-area figure is meaningless unless
@@ -250,7 +251,7 @@ def lit_area(
     area_per_pixel = _validate_pixel_area(pixel_area_km2)
     declared_threshold = _validate_threshold(threshold)
     valid, n_missing = _clean_values(values)
-    lit_count = sum(1 for v in valid if v >= declared_threshold)
+    lit_count = sum(1 for v in valid if v > declared_threshold)
     if not valid:
         return LitAreaResult(
             area_km2=None,

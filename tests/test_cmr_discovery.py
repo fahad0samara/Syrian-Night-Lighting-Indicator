@@ -282,6 +282,23 @@ class TestCoverageAndGaps(unittest.TestCase):
         self.assertTrue(all(g["reason"] == "month_not_complete_yet"
                             for g in cov["gaps"]))
 
+    def test_current_month_granule_not_plain_present(self):
+        # A granule for the still-incomplete month may be a partial
+        # production; it must not inflate present/coverage counts.
+        entries = [make_entry(ymd_doy="2025152",
+                              time_start="2025-06-01T00:00:00.000Z",
+                              time_end="2025-07-01T00:00:00.000Z")]
+        cov = cmr.coverage_report("VNP46A3", self._granules(entries),
+                                  "2025-06", "2025-06",
+                                  today=date(2025, 6, 15))
+        statuses = {(c["tile"], c["status"]) for c in cov["cells"]}
+        self.assertIn(("h21v05", "present_month_not_complete"), statuses)
+        self.assertEqual(cov["present_cells"], 0)
+        self.assertEqual(cov["expected_cells"], 0)
+        self.assertIsNone(cov["coverage_fraction"])
+        self.assertEqual(cov["missing_cells"], 0)
+        self.assertEqual(cov["incomplete_month_cells"], 2)
+
     def test_duplicate_productions_flagged(self):
         entries = [make_entry(), make_entry(production="2026070100000")]
         cov = cmr.coverage_report("VNP46A3", self._granules(entries),

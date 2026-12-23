@@ -67,12 +67,15 @@ class TestAggregates(unittest.TestCase):
 
 
 class TestLitArea(unittest.TestCase):
-    def test_threshold_is_inclusive_and_echoed(self) -> None:
+    def test_threshold_is_strict_and_echoed(self) -> None:
+        # Methodology 3.2 defines lit as L > threshold (strict), matching
+        # the pipeline's lit_area_km2_gt_* fields; exactly-at-threshold
+        # pixels are not lit.
         result = lit_area([0.0, 0.5, 1.0, 2.0], pixel_area_km2=0.25, threshold=1.0)
-        self.assertEqual(result.lit_pixel_count, 2)  # 1.0 counts (>= threshold)
-        self.assertEqual(result.area_km2, 0.5)
+        self.assertEqual(result.lit_pixel_count, 1)  # only 2.0 (> threshold)
+        self.assertEqual(result.area_km2, 0.25)
         self.assertEqual(result.threshold, 1.0)
-        self.assertEqual(result.lit_fraction_of_valid, 0.5)
+        self.assertEqual(result.lit_fraction_of_valid, 0.25)
 
     def test_missing_pixels_not_lit_and_not_valid(self) -> None:
         result = lit_area([5.0, None], pixel_area_km2=1.0, threshold=1.0)

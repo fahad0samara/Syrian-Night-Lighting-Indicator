@@ -446,14 +446,28 @@ class QualityEdgeTest(unittest.TestCase):
         g = grid([[-0.2, 0.0]], 36.0, 33.0, 38.0, 34.0)
         self.assertEqual(bm.basic_stats(g).minimum, -0.2)
 
-    def test_lit_threshold_inclusive_and_validated(self):
-        g = grid([[5.0, 4.999]], 36.0, 33.0, 38.0, 34.0)
-        # >= convention, matching indicators.lit_area.
+    def test_lit_threshold_strict_and_validated(self):
+        g = grid([[5.0, 5.001]], 36.0, 33.0, 38.0, 34.0)
+        # Strict > convention (methodology 3.2), matching
+        # indicators.lit_area and pipeline lit_area_km2_gt_*.
         self.assertEqual(bm.basic_stats(g, lit_threshold=5.0).lit_pixels, 1)
         for bad in (math.nan, math.inf, -1.0, True):
             with self.assertRaises(ValueError, msg=repr(bad)):
                 bm.basic_stats(g, lit_threshold=bad)
 
+
+
+class TestAuditFixes(unittest.TestCase):
+    def test_convert_radiance_overflow_becomes_missing(self):
+        out = bm.convert_radiance([[1e308]], scale_factor=10.0)
+        self.assertEqual(out, ((None,),))
+
+    def test_unparsable_fill_attribute_warns(self):
+        meta = bm._layer_metadata(
+            bm.DEFAULT_LAYER, {"scale_factor": 0.1, "_FillValue": "oops"},
+            dtype="uint16")
+        self.assertIsNone(meta.fill_value)
+        self.assertTrue(any("not a number" in w for w in meta.warnings))
 
 
 if __name__ == "__main__":

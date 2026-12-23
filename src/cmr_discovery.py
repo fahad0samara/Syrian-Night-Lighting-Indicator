@@ -595,7 +595,12 @@ def coverage_report(
     Months before the product's record start are reported separately as
     not-applicable rather than as gaps (VJ146A3 cannot have 2015 data).
     The current, still-incomplete month and future months are flagged
-    so an absent granule there is not misread as a data failure.
+    so an absent granule there is not misread as a data failure; a
+    granule found for such a month is ``present_month_not_complete``,
+    never plain ``present`` -- it may be a partial-month production
+    and downstream must not ingest it as a complete month.  The
+    coverage fraction is computed over complete, applicable months
+    only, so an in-progress month cannot inflate or deflate it.
     """
     info = PRODUCTS[product]
     today = today or datetime.now(timezone.utc).date()
@@ -612,7 +617,8 @@ def coverage_report(
                 status = "not_applicable_before_record_start"
                 not_applicable.append({"month": month, "tile": tile})
             elif found:
-                status = "present"
+                status = ("present_month_not_complete"
+                          if month >= current_month else "present")
                 if len(found) > 1:
                     duplicates.append({
                         "month": month, "tile": tile,
@@ -635,7 +641,12 @@ def coverage_report(
                 "producer_granule_ids":
                     [g.producer_granule_id for g in found],
             })
-    expected = len(cells) - len(not_applicable)
+    incomplete_cells = sum(
+        1 for c in cells
+        if c["status"] in ("present_month_not_complete",)
+        or (c["status"] == "missing" and c["month"] >= current_month)
+    )
+    expected = len(cells) - len(not_applicable) - incomplete_cells
     present_cells = sum(1 for c in cells if c["status"] == "present")
     return {
         "product": product,
@@ -644,7 +655,8 @@ def coverage_report(
         "record_start": info.record_start,
         "expected_cells": expected,
         "present_cells": present_cells,
-        "missing_cells": len(gaps),
+        "missing_cells": sum(1 for g in gaps if g["reason"] == "no_granule_in_cmr"),
+        "incomplete_month_cells": incomplete_cells,
         "not_applicable_cells": len(not_applicable),
         "coverage_fraction": (present_cells / expected) if expected else None,
         "cells": cells,

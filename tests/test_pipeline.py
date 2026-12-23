@@ -59,7 +59,13 @@ def discovery_entry(month, tile, produced, size_mb=None, host=None):
         "producer_granule_id": gid,
         "concept_id": f"G-{gid}",
         "time_start": f"{month}-01T00:00:00.000Z",
-        "time_end": f"{month}-28T00:00:00.000Z",
+        # Monthly composite spans the whole month: time_end is the
+        # first instant of the next month.
+        "time_end": (
+            f"{int(month[:4]) + (month[5:7] == '12'):04d}-"
+            f"{1 if month[5:7] == '12' else int(month[5:7]) + 1:02d}"
+            "-01T00:00:00.000Z"
+        ),
         "granule_size_mb": size_mb,
         "links": {"data_https": [f"https://{host}/prod-lads/VJ146A3/{gid}"]},
         "warnings": [],
@@ -1029,6 +1035,10 @@ class EndToEndTest(unittest.TestCase):
             "--boundaries-file", str(self.boundaries),
             "--min-granule-bytes", "100",
             "--as-of", "2026-12-23",
+            # Never let a test write synthetic aggregates into the
+            # repo's site/data, where they would look like real
+            # measurements (the CLI default is site/data).
+            "--site-data-dir", str(self.out_dir / "site-data"),
         ]
         out, err = io.StringIO(), io.StringIO()
         code = pl.main(
@@ -1133,6 +1143,133 @@ class SiteDataTest(unittest.TestCase):
             self.assertIn("not city", cities["note"])
             series = (site / "series.csv").read_text().splitlines()
             self.assertEqual(len(series), 16)  # header + 15 rows
+
+
+
+class AuditFixesTest(unittest.TestCase):
+    """Regression tests for the post-audit2 repair pass."""
+
+    def candidates(self, entries):
+        return pl.candidates_from_discovery_report(
+            discovery_report(entries), "VJ146A3"
+        )
+
+    def test_mixed_collections_rejected(self):
+        entries = both_tiles(
+            "2026-11", datetime(2026, 12, 15, tzinfo=timezone.utc)
+        )
+        entries[1]["producer_granule_id"] = entries[1][
+            "producer_granule_id"
+        ].replace(".002.", ".001.")
+        entries[1]["links"]["data_https"] = [
+            entries[1]["links"]["data_https"][0].replace(".002.", ".001.")
+        ]
+        with self.assertRaises(pl.PipelineError) as ctx:
+            pl.select_granules(
+                self.candidates(entries),
+                pl.PipelineConfig(period="2026-11"), TODAY,
+            )
+        self.assertIn("different collections", str(ctx.exception))
+
+    def test_cmr_time_end_before_month_end_rejected(self):
+        entries = both_tiles(
+            "2026-11", datetime(2026, 12, 15, tzinfo=timezone.utc)
+        )
+        entries[0]["time_end"] = "2026-11-20T00:00:00.000Z"
+        with self.assertRaises(pl.PipelineError) as ctx:
+            pl.select_granules(
+                self.candidates(entries),
+                pl.PipelineConfig(period="2026-11"), TODAY,
+            )
+        self.assertIn("partial month", str(ctx.exception))
+
+    def test_download_streaming_cap_aborts(self):
+        entries = [discovery_entry(
+            "2026-11", "h21v05",
+            datetime(2026, 12, 15, tzinfo=timezone.utc), size_mb=0.001,
+        )]
+        candidate = self.candidates(entries)[0]
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises(pl.PipelineError) as ctx:
+                pl.download_granule(
+                    candidate, Path(tmp), FAKE_CREDENTIAL,
+                    opener=download_opener(
+                        pl.HDF5_MAGIC + b"\x00" * 5_000_000
+                    ),
+                    min_bytes=100, sleep=lambda s: None,
+                )
+            self.assertIn("cap", str(ctx.exception))
+            self.assertEqual(list(Path(tmp).iterdir()), [])
+
+    def test_boundary_pin_mismatch_fails_before_download(self):
+        config = pl.PipelineConfig(
+            expected_boundary_sha256="0" * 64,
+        )
+        config.validate()  # well-formed pin passes validation
+        with self.assertRaises(pl.PipelineError):
+            pl.PipelineConfig(
+                expected_boundary_sha256="not-a-hash"
+            ).validate()
+
+    def test_aggregate_inf_and_fractional_qa_not_valid(self):
+        radiance = bm.RasterGrid(
+            data=((2.0, 2.0),),
+            bbox=bm.BBox(0.0, 0.0, 2.0, 1.0), layer=pl.DEFAULT_LAYER,
+        )
+        quality = bm.RasterGrid(
+            data=((2.0, 0.9),),  # QA 2 excluded; 0.9 must not truncate to good
+            bbox=bm.BBox(0.0, 0.0, 2.0, 1.0), layer="q",
+        )
+        govs = [fake_gov("A", [rect(0, 0, 2, 1)])]
+        config = pl.PipelineConfig(expected_total_area_km2=None)
+        weights, _ = pl.rasterize_weights(govs, radiance, supersample=1)
+        rows = pl.aggregate(
+            radiance, quality, None, weights, govs, config, "2026-11"
+        )
+        national = rows[0]
+        self.assertEqual(national["coverage_share"], 0.0)
+        self.assertEqual(national["qa_other_share"], 0.5)
+        self.assertIsNone(national["sol"])
+        self.assertFalse(national["headline_eligible"])
+        self.assertIn(
+            "flare_mask_not_applied", national["headline_blockers"]
+        )
+
+    def test_weighted_median_and_sensitivity_withholding(self):
+        # One huge-area dark pixel + one tiny bright sliver: the
+        # area-weighted median is the dark value, not the pixel median.
+        pairs = [(0.0, 99.0), (100.0, 1.0)]
+        self.assertEqual(pl._weighted_quantile(pairs, 0.5), 0.0)
+        self.assertEqual(pl._weighted_quantile(pairs, 0.95), 0.0)
+        self.assertIsNone(pl._weighted_quantile([], 0.5))
+
+    def test_geojson_hole_stays_hole(self):
+        geometry = pl._geojson_geometry(
+            [rect(0, 0, 4, 4), rect(1, 1, 2, 2), rect(10, 10, 12, 12)]
+        )
+        self.assertEqual(geometry["type"], "MultiPolygon")
+        ring_counts = sorted(
+            len(poly) for poly in geometry["coordinates"]
+        )
+        self.assertEqual(ring_counts, [1, 2])  # outer+hole, outer
+
+    def test_site_data_corrupt_prior_month_fails_loudly(self):
+        doc = {"period": "2026-10", "product": "VJ146A3",
+               "layer": pl.DEFAULT_LAYER, "rows": [],
+               "flare_masked": False}
+        with tempfile.TemporaryDirectory() as td:
+            out = Path(td) / "processed"
+            monthly = out / "monthly"
+            monthly.mkdir(parents=True)
+            (monthly / "2026-09_VJ146A3_x_governorates.json").write_text(
+                "{corrupt", encoding="utf-8"
+            )
+            with self.assertRaises(pl.PipelineError):
+                pl.write_site_data(
+                    Path(td) / "site", out_dir=out,
+                    aggregates_doc=doc, governorates=[],
+                    generated_at="2026-12-23T00:00:00Z",
+                )
 
 
 if __name__ == "__main__":

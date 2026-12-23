@@ -12,7 +12,8 @@
 #     pip install -e ".[dev]"
 #
 # Heavy geospatial packages are OPTIONAL and documented in pyproject.toml
-# under the `geo` extra (numpy, rasterio, shapely, pyproj). Install them
+# under the `geo` extra (h5py, numpy, rasterio, shapely, pyproj). h5py is
+# the only one src/pipeline.py needs, installed alone in the ingest job. Install them
 # only on a machine that reads real raster files:
 #     pip install -e ".[geo]"
 # They must never be added here: CI and the unit tests must keep running
