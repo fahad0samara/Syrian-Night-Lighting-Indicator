@@ -51,27 +51,30 @@
 #   somewhere else, and that is the bug to fix.
 #
 # OUTPUT SCHEMA (what "Validate outputs" below checks)
-#   These are the pipeline's real field names -- do not invent others:
+#   These are the pipeline's real field names -- do not invent others.
+#   Verified against a real run (2026-10 / VJ146A3):
 #     site/data/latest.json
 #       schema_version, dataset, period (YYYY-MM), product, layer,
 #       generated_at, flare_masked, method_summary, provenance_file,
 #       coverage {tiles_expected, tiles_found, tiles_missing},
-#       national {governorates_with_data, index_total, index_mean,
-#                 valid_pixel_fraction_mean},
+#       national {index, index_unit, index_note, valid_pixel_fraction,
+#                 lit_area_km2, valid_area_km2, governorates_with_data},
 #       governorates[] {adm1_pcode, name_en, index, valid_pixel_fraction,
 #                       radiance_sum, radiance_mean, lit_area_km2,
 #                       valid_area_km2, coverage_fraction},
 #       cities[] (same shape, adm2_pcode)
-#       There is NO `month` key and NO top-level `index` key: the period
-#       is `period`, the headline numbers live under `national`.
+#       There is NO `month` key, NO top-level `index`, and NO
+#       `national.index_total` / `national.index_mean`: the period is
+#       `period`, the headline index is `national.index`.
 #     site/data/series.csv
-#       period, product, layer, adm1_pcode, name_en, index, radiance_sum,
-#       radiance_mean, lit_area_km2, valid_area_km2, valid_pixel_fraction,
-#       coverage_fraction, flare_masked
-#       One row per (period, governorate). The period column is `period`,
-#       not `month`.
+#       period, product, layer, flare_masked, national_index,
+#       national_valid_pixel_fraction, national_lit_area_km2,
+#       national_valid_area_km2, governorates_with_data, generated_at
+#       ONE ROW PER PERIOD (not per governorate); governorate detail is
+#       in latest.json / governorates.geojson. There is no adm1_pcode
+#       column. The period column is `period`, not `month`.
 #     site/data/governorates.geojson  FeatureCollection, one feature per
-#       governorate, properties carry the same fields as series.csv.
+#       governorate, properties carry the governorate fields above.
 #     site/data/cities.json           {period, product, cities: [...]}
 #     data/processed/aggregates.jsonl one JSON object per (period,
 #       governorate) -- the append-only store the site data derives from.
@@ -79,8 +82,10 @@
 # TRIGGER
 #   Manual only (workflow_dispatch). Inputs:
 #     period   YYYY-MM, blank = latest complete month (UTC)
-#     product  Black Marble product id, default VNP46A3
-#              (VJ146A3 = NOAA-21, VNP46A3 = Suomi NPP)
+#     product  Black Marble product id, default VJ146A3 (NOAA-21).
+#              VNP46A3 (Suomi NPP) is still accepted but that instrument
+#              is being decommissioned and its recent composites may be
+#              partial-month granules, which the pipeline refuses.
 #     force    re-run even if the period is already published
 #   Once a manual run succeeds end-to-end, enable the schedule by
 #   adding under `on:`:
@@ -106,12 +111,20 @@ on:
         type: string
         default: ''
       product:
-        description: 'Black Marble product (VNP46A3 or VJ146A3)'
+        description: 'Black Marble product'
         required: false
-        type: string
-        default: 'VNP46A3'
+        type: choice
+        options:
+          - VJ146A3
+          - VNP46A3
+        default: 'VJ146A3'
       force:
         description: 'Re-run even if the period is already published'
+        required: false
+        type: boolean
+        default: false
+      allow_shrink:
+        description: 'Allow publishing fewer periods/governorates than already on main (destructive; leave off)'
         required: false
         type: boolean
         default: false
@@ -147,7 +160,7 @@ jobs:
           python3 - <<'PY'
           import datetime as dt, json, os, pathlib, re, sys
           period = (os.environ.get('INPUT_PERIOD') or '').strip()
-          product = (os.environ.get('INPUT_PRODUCT') or '').strip() or 'VNP46A3'
+          product = (os.environ.get('INPUT_PRODUCT') or '').strip() or 'VJ146A3'
           force = (os.environ.get('INPUT_FORCE') or '').strip().lower() == 'true'
           if period:
               if not re.fullmatch(r'\d{4}-(0[1-9]|1[0-2])', period):
@@ -222,7 +235,7 @@ jobs:
           # statistics, appends to data/processed/aggregates.jsonl and
           # rewrites site/data. --period / --product are only passed
           # when set, so the pipeline's own defaults (latest complete
-          # month, VNP46A3) apply otherwise.
+          # month, VJ146A3) apply otherwise.
           # Run from the checkout root: output paths are CWD-relative.
           pwd
           python3 src/pipeline.py monthly \
@@ -254,10 +267,10 @@ jobs:
               check(data.get('product') == product,
                     f"latest.json product == {product} (got {data.get('product')})")
               national = data.get('national') or {}
-              check(is_num(national.get('index_total')),
-                    'latest.json national.index_total is numeric')
-              check(is_num(national.get('index_mean')),
-                    'latest.json national.index_mean is numeric')
+              check(is_num(national.get('index')),
+                    'latest.json national.index is numeric')
+              check(is_num(national.get('valid_pixel_fraction')),
+                    'latest.json national.valid_pixel_fraction is numeric')
               govs = data.get('governorates') or []
               check(len(govs) > 0, 'latest.json governorates is non-empty')
               check(all(is_num(g.get('index')) for g in govs),
@@ -270,9 +283,11 @@ jobs:
                   rows = list(csv.DictReader(fh))
               periods = [row['period'] for row in rows]
               check(period in periods, f'series.csv contains period {period}')
-              pairs = [(row['period'], row['adm1_pcode']) for row in rows]
-              check(len(pairs) == len(set(pairs)),
-                    'series.csv (period, adm1_pcode) pairs are unique')
+              check(len(periods) == len(set(periods)),
+                    'series.csv periods are unique (one row per period)')
+              check(all(row.get('national_index') not in (None, '')
+                        for row in rows),
+                    'series.csv national_index is populated')
           geo = pathlib.Path('site/data/governorates.geojson')
           check(geo.exists(), 'site/data/governorates.geojson exists')
           if geo.exists():
@@ -302,6 +317,52 @@ jobs:
               print(f'\n{len(problems)} validation problem(s)')
               sys.exit(1)
           print('\nAll output checks passed.')
+          PY
+      - name: Guard against shrinking the published data
+        # The pipeline rewrites site/data and data/processed from the
+        # aggregate store. If a run ever produced FEWER periods or
+        # governorates than are already committed (truncated store,
+        # wrong working directory, partial download), publishing it
+        # would silently delete history. Compare against HEAD and fail
+        # instead. Override only via the allow_shrink dispatch input.
+        env:
+          ALLOW_SHRINK: ${{ inputs.allow_shrink }}
+        run: |
+          python3 - <<'PY'
+          import csv, io, json, os, pathlib, subprocess, sys
+          def head_text(path):
+              r = subprocess.run(['git', 'show', f'HEAD:{path}'],
+                                 capture_output=True, text=True)
+              return r.stdout if r.returncode == 0 else None
+          def periods_of(text):
+              if not text:
+                  return set()
+              return {row['period'] for row in csv.DictReader(io.StringIO(text))}
+          def gov_count(text):
+              if not text:
+                  return 0
+              try:
+                  return len(json.loads(text).get('governorates') or [])
+              except Exception:
+                  return 0
+          old_periods = periods_of(head_text('site/data/series.csv'))
+          new_periods = periods_of(pathlib.Path('site/data/series.csv').read_text())
+          old_govs = gov_count(head_text('site/data/latest.json'))
+          new_govs = gov_count(pathlib.Path('site/data/latest.json').read_text())
+          print(f'periods: {sorted(old_periods)} -> {sorted(new_periods)}')
+          print(f'governorates: {old_govs} -> {new_govs}')
+          lost = old_periods - new_periods
+          problems = []
+          if lost:
+              problems.append(f'periods would be deleted: {sorted(lost)}')
+          if new_govs < old_govs:
+              problems.append(f'governorates would shrink {old_govs} -> {new_govs}')
+          if problems and os.environ.get('ALLOW_SHRINK') != 'true':
+              print('::error::Refusing to publish shrinking data: ' + '; '.join(problems))
+              print('Re-run with allow_shrink=true only if this is intended.')
+              sys.exit(1)
+          print('Shrink guard passed.' if not problems
+                else 'Shrink allowed by allow_shrink=true.')
           PY
       - name: Run tests
         run: python -m pytest -q
