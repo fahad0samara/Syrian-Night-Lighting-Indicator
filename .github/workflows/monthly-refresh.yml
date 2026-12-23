@@ -1,45 +1,62 @@
-# Monthly Black Marble refresh for the Syrian Night Lighting Indicator.
+# =============================================================================
+# monthly-refresh -- Syrian Night Lighting Indicator
+# =============================================================================
 #
 # WHERE THIS FILE BELONGS
-#   Copy to:  .github/workflows/monthly-refresh.yml
-#   It lives in docs/workflows/ because the automation token that maintains
-#   this repo lacks the `workflow` scope and cannot push workflow files.
-#   A human with repo admin access must copy it over once. After that,
-#   edit the copy in .github/workflows/ (and mirror changes back here).
+#   .github/workflows/monthly-refresh.yml
+#   It is kept in docs/workflows/ because the token that pushes this repo
+#   does not have the `workflow` scope. Copy it into place once (web UI or a
+#   token with workflow scope); after that, keep the two copies in sync.
 #
-# WHAT IT DOES (4 jobs)
-#   discover  Resolve the target month (default: latest complete month),
-#             skip the whole run if that month is already published.
-#   ingest    Download the VNP46A3 tiles, compute zonal stats, rebuild the
-#             index and site data (src/pipeline.py monthly). This is the
-#             long job; it uploads site/data + data/processed as an artifact.
-#   publish   Commit the refreshed outputs to main. Kept separate so the
-#             long ingest job never holds push credentials longer than needed
-#             and so a failed publish can be retried without re-downloading.
-#   alert     On any failure, open (or comment on) a GitHub issue.
+# WHAT IT DOES
+#   Refreshes the night-lights indicator for one month from NASA Black
+#   Marble (VNP46A3 monthly composites) and commits the rebuilt outputs:
+#     site/data/*         (series.csv, latest.json, governorates.geojson,
+#                          cities.json -- consumed by the static site)
+#     data/processed/*    (per-governorate / per-city monthly aggregates)
+#   Raw tiles (data/raw/) are never committed.
 #
-# SCHEDULING
-#   Manual-only for now (workflow_dispatch). Once a manual run has succeeded
-#   end-to-end, enable the schedule below by uncommenting it in the copy:
-#     schedule:
-#       - cron: '17 5 12 * *'   # 05:17 UTC on the 12th; VNP46A3 month M is
-#                               # normally published by ~the 10th of M+1.
+# JOBS (in order)
+#   discover  Resolve the target period and skip the run if that period is
+#             already published (unless force=true).
+#   ingest    Install deps, run the pipeline for the period, validate the
+#             outputs, run the test suite, upload outputs as an artifact.
+#   publish   Download the artifact and commit it to main.
+#   alert     On any failure, open or update a GitHub issue.
+#
+# TRIGGER
+#   Manual only (workflow_dispatch). Inputs:
+#     period   YYYY-MM, blank = latest complete month (UTC)
+#     product  Black Marble product id, default VNP46A3
+#     force    re-run even if the period is already published
+#   Once a manual run succeeds end-to-end, enable the schedule by adding:
+#       schedule:
+#         - cron: '17 5 12 * *'  # 05:17 UTC on the 12th; month M composites
+#                                # are normally published by ~the 10th of M+1
 #
 # SECRET REQUIRED
-#   EARTHDATA_TOKEN  NASA Earthdata Login bearer token, stored as a
-#                    repository secret (Settings > Secrets and variables >
-#                    Actions). Never commit it; it is only read from secrets.
+#   EARTHDATA_TOKEN -- NASA Earthdata Login bearer token, stored as a
+#   repository secret (Settings > Secrets and variables > Actions).
+#   The pipeline reads it from the environment; it is never committed.
+# =============================================================================
+
 name: monthly-refresh
 
 on:
   workflow_dispatch:
     inputs:
-      target_month:
-        description: 'Target month YYYY-MM (blank = latest complete month)'
+      period:
+        description: 'Period YYYY-MM (blank = latest complete month)'
         required: false
         type: string
+        default: ''
+      product:
+        description: 'Black Marble product'
+        required: false
+        type: string
+        default: 'VNP46A3'
       force:
-        description: 'Re-run even if the target month is already published'
+        description: 'Re-run even if the period is already published'
         required: false
         type: boolean
         default: false
@@ -53,51 +70,60 @@ concurrency:
 
 env:
   PIP_DISABLE_PIP_VERSION_CHECK: '1'
+  PYTHONUNBUFFERED: '1'
 
 jobs:
   discover:
-    name: Resolve target month
+    name: Resolve period
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
-      target_month: ${{ steps.plan.outputs.target_month }}
+      period: ${{ steps.plan.outputs.period }}
+      product: ${{ steps.plan.outputs.product }}
       should_run: ${{ steps.plan.outputs.should_run }}
     steps:
       - uses: actions/checkout@v4
       - id: plan
         env:
-          INPUT_TARGET_MONTH: ${{ inputs.target_month }}
+          INPUT_PERIOD: ${{ inputs.period }}
+          INPUT_PRODUCT: ${{ inputs.product }}
           INPUT_FORCE: ${{ inputs.force }}
         run: |
           python3 - <<'PY'
-          import datetime as dt, json, os, pathlib, re
-          target = (os.environ.get('INPUT_TARGET_MONTH') or '').strip()
+          import datetime as dt, json, os, pathlib, re, sys
+          period = (os.environ.get('INPUT_PERIOD') or '').strip()
+          product = (os.environ.get('INPUT_PRODUCT') or '').strip() or 'VNP46A3'
           force = (os.environ.get('INPUT_FORCE') or '').strip().lower() == 'true'
-          if target:
-              if not re.fullmatch(r'\d{4}-(0[1-9]|1[0-2])', target):
-                  raise SystemExit(f'Invalid target_month {target!r}; expected YYYY-MM')
+          if period:
+              if not re.fullmatch(r'\d{4}-(0[1-9]|1[0-2])', period):
+                  sys.exit(f'Invalid period {period!r}; expected YYYY-MM')
           else:
               today = dt.datetime.now(dt.timezone.utc).date()
               prev = today.replace(day=1) - dt.timedelta(days=1)
-              target = f'{prev.year:04d}-{prev.month:02d}'
+              period = f'{prev.year:04d}-{prev.month:02d}'
           published = False
-          p = pathlib.Path('site/data/latest.json')
-          if p.exists():
+          latest = pathlib.Path('site/data/latest.json')
+          if latest.exists():
               try:
-                  published = json.loads(p.read_text()).get('month') == target
-              except Exception:
-                  published = False
+                  published = json.loads(latest.read_text()).get('month') == period
+              except Exception as exc:
+                  print(f'Could not read {latest}: {exc}')
           should = force or not published
-          print(f'target={target} published={published} force={force} should_run={should}')
+          print(f'period={period} product={product} published={published} '
+                f'force={force} should_run={should}')
           with open(os.environ['GITHUB_OUTPUT'], 'a') as fh:
-              fh.write(f'target_month={target}\nshould_run={str(should).lower()}\n')
+              fh.write(f'period={period}\nproduct={product}\n'
+                       f'should_run={str(should).lower()}\n')
           with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as fh:
-              fh.write(f'## Monthly refresh plan\n\n- Target month: `{target}`\n'
-                       f'- Already published: `{published}`\n- Force: `{force}`\n'
-                       f'- Will refresh: `{should}`\n')
+              fh.write('## Monthly refresh plan\n\n'
+                       f'- Period: `{period}`\n- Product: `{product}`\n'
+                       f'- Already published: `{published}`\n'
+                       f'- Force: `{force}`\n- Will refresh: `{should}`\n')
           PY
       - if: steps.plan.outputs.should_run != 'true'
-        run: echo "Target month ${{ steps.plan.outputs.target_month }} already published; nothing to do (re-run with force=true to rebuild)."
+        run: >-
+          echo "Period ${{ steps.plan.outputs.period }} is already published;
+          nothing to do. Re-run with force=true to rebuild it."
 
   ingest:
     name: Download, process and validate
@@ -112,31 +138,38 @@ jobs:
           python-version: '3.12'
           cache: pip
           cache-dependency-path: requirements.txt
-      - run: python -m pip install -r requirements.txt
-      - name: Check secret is present
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Check EARTHDATA_TOKEN is set
         env:
           EARTHDATA_TOKEN: ${{ secrets.EARTHDATA_TOKEN }}
         run: |
           if [ -z "$EARTHDATA_TOKEN" ]; then
-            echo "::error::EARTHDATA_TOKEN secret is not set (Settings > Secrets and variables > Actions)."
+            echo "::error::EARTHDATA_TOKEN secret is not set. Add it under Settings > Secrets and variables > Actions."
             exit 1
           fi
           echo "EARTHDATA_TOKEN is set."
       - name: Run monthly pipeline
         env:
           EARTHDATA_TOKEN: ${{ secrets.EARTHDATA_TOKEN }}
+          INPUT_PERIOD: ${{ needs.discover.outputs.period }}
+          INPUT_PRODUCT: ${{ needs.discover.outputs.product }}
         run: |
-          # The pipeline downloads any missing VNP46A3 tiles itself, computes
-          # governorate/city zonal stats, rebuilds the headline index and
-          # rewrites site/data. It is the only entry point; there is no
-          # separate download subcommand.
+          # src/pipeline.py monthly is the single end-to-end entry point:
+          # it downloads any missing tiles, computes zonal statistics,
+          # rebuilds the index and rewrites site/data + data/processed.
+          # --period / --product are only passed when set, so the pipeline's
+          # own defaults (latest complete month, VNP46A3) apply otherwise.
           python3 src/pipeline.py monthly \
-            --month "${{ needs.discover.outputs.target_month }}"
+            ${INPUT_PERIOD:+--period "$INPUT_PERIOD"} \
+            ${INPUT_PRODUCT:+--product "$INPUT_PRODUCT"}
       - name: Validate outputs
+        env:
+          PERIOD: ${{ needs.discover.outputs.period }}
         run: |
           python3 - <<'PY'
-          import csv, json, pathlib, sys
-          target = '${{ needs.discover.outputs.target_month }}'
+          import csv, json, os, pathlib, sys
+          period = os.environ['PERIOD']
           problems = []
           def check(cond, msg):
               print(('OK  ' if cond else 'FAIL') + ' ' + msg)
@@ -146,33 +179,36 @@ jobs:
           check(latest.exists(), 'site/data/latest.json exists')
           if latest.exists():
               data = json.loads(latest.read_text())
-              check(data.get('month') == target,
-                    f"latest.json month == {target} (got {data.get('month')})")
+              check(data.get('month') == period,
+                    f"latest.json month == {period} (got {data.get('month')})")
               check(isinstance(data.get('index'), (int, float)),
                     'latest.json index is numeric')
+              print('latest.json:', json.dumps(data)[:500])
           series = pathlib.Path('site/data/series.csv')
           check(series.exists(), 'site/data/series.csv exists')
           if series.exists():
               with series.open(newline='') as fh:
-                  months = [r['month'] for r in csv.DictReader(fh)]
-              check(target in months, f'series.csv contains {target}')
+                  months = [row['month'] for row in csv.DictReader(fh)]
+              check(period in months, f'series.csv contains {period}')
               check(months == sorted(months) and len(months) == len(set(months)),
-                    'series.csv months sorted & unique')
+                    'series.csv months are sorted and unique')
           for name in ('governorates.geojson', 'cities.json'):
-              p = pathlib.Path('site/data') / name
-              check(p.exists(), f'site/data/{name} exists')
-              if p.exists():
-                  json.loads(p.read_text())
+              path = pathlib.Path('site/data') / name
+              check(path.exists(), f'site/data/{name} exists')
+              if path.exists():
+                  json.loads(path.read_text())
                   check(True, f'{name} is valid JSON')
           if problems:
-              print(f'\n{len(problems)} problem(s)')
+              print(f'\n{len(problems)} validation problem(s)')
               sys.exit(1)
           print('\nAll output checks passed.')
           PY
-      - run: python -m pytest -q
-      - uses: actions/upload-artifact@v4
+      - name: Run tests
+        run: python -m pytest -q
+      - name: Upload refreshed outputs
+        uses: actions/upload-artifact@v4
         with:
-          name: refreshed-${{ needs.discover.outputs.target_month }}
+          name: refreshed-${{ needs.discover.outputs.period }}
           path: |
             site/data
             data/processed
@@ -192,8 +228,11 @@ jobs:
           ref: main
       - uses: actions/download-artifact@v4
         with:
-          name: refreshed-${{ needs.discover.outputs.target_month }}
+          name: refreshed-${{ needs.discover.outputs.period }}
       - name: Commit and push
+        env:
+          PERIOD: ${{ needs.discover.outputs.period }}
+          PRODUCT: ${{ needs.discover.outputs.product }}
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
@@ -201,12 +240,23 @@ jobs:
           if git diff --cached --quiet; then
             echo 'No changes to commit.'
           else
-            git commit -m "data: monthly refresh for ${{ needs.discover.outputs.target_month }}"
+            git commit -m "data: monthly refresh for $PERIOD ($PRODUCT)"
             git push origin HEAD:main
           fi
-      - run: |
-          echo "- Published month: \`${{ needs.discover.outputs.target_month }}\`" >> "$GITHUB_STEP_SUMMARY"
-          echo "- Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" >> "$GITHUB_STEP_SUMMARY"
+      - name: Summary
+        env:
+          PERIOD: ${{ needs.discover.outputs.period }}
+        run: |
+          {
+            echo "- Published period: \`$PERIOD\`"
+            echo "- Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+            if [ -f site/data/latest.json ]; then
+              echo '- site/data/latest.json:'
+              echo '```json'
+              cat site/data/latest.json
+              echo '```'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
 
   alert:
     name: Open issue on failure
@@ -220,13 +270,16 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          PERIOD: ${{ needs.discover.outputs.period }}
         run: |
-          title="Monthly refresh failed for ${{ needs.discover.outputs.target_month || 'unknown month' }}"
+          title="Monthly refresh failed for ${PERIOD:-unknown period}"
           run_url="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
-          body=$(printf 'The monthly-refresh workflow failed.\n\n- Target month: %s\n- Run: %s\n- Trigger: %s\n\nCommon causes: the VNP46A3 composite is not published yet, EARTHDATA_TOKEN expired, or an upstream schema change. Fix and re-run manually (force=true if partially published).' "${{ needs.discover.outputs.target_month || 'unknown (discover failed)' }}" "$run_url" "${{ github.event_name }}")
-          existing=$(gh issue list --repo "$GH_REPO" --state open --search "in:title $title" --json number --jq '.[0].number // empty')
+          body=$(printf 'The monthly-refresh workflow failed.\n\n- Period: %s\n- Run: %s\n- Trigger: %s\n\nCommon causes: the Black Marble composite for this period is not published yet, EARTHDATA_TOKEN has expired, or an upstream schema change. Check the failed step logs, fix, and re-run manually (force=true if the period was partially published).' "${PERIOD:-unknown (discover failed)}" "$run_url" "${{ github.event_name }}")
+          existing=$(gh issue list --repo "$GH_REPO" --state open \
+            --search "in:title $title" --json number --jq '.[0].number // empty')
           if [ -n "$existing" ]; then
-            gh issue comment "$existing" --repo "$GH_REPO" --body "Failed again: $run_url"
+            gh issue comment "$existing" --repo "$GH_REPO" \
+              --body "Failed again: $run_url"
           else
             gh issue create --repo "$GH_REPO" --title "$title" --body "$body"
           fi
