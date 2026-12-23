@@ -35,7 +35,8 @@
 #     is committed. Failure is loud: red run + GitHub issue. Nothing
 #     is masked, skipped silently, or backfilled with zeros.
 #   * free GitHub only: Actions on a public repo, no paid services,
-#     no external storage. The only pip install is h5py (free), in
+#     no external storage. The only pip installs are pytest (free) in
+#     the keyless discover job, before Run tests, and h5py (free) in
 #     the ingest job only, to read the HDF5 granules.
 
 name: monthly-refresh
@@ -94,6 +95,17 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ env.PYTHON_VERSION }}
+
+      # The test suite is the gate for ingest (which needs this job).
+      # Install the runner explicitly: requirements.txt is intentionally
+      # empty and does not provide pytest.
+      - name: Install pytest
+        run: python3 -m pip install "pytest>=8,<9"
+
+      - name: Run tests
+        env:
+          NIGHT_LIGHTING_OFFLINE: "1"
+        run: python3 -m pytest -q -m "not network and not integration and not slow"
 
       - name: Validate dispatch inputs
         env:
