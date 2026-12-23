@@ -1,0 +1,358 @@
+{
+  "schema_version": 1,
+  "dataset": "syrian-night-lighting-indicator",
+  "period": "2026-10",
+  "product": "VJ146A3",
+  "platform": "NOAA-20 (JPSS-1)",
+  "layer": "NearNadir_Composite_Snow_Free",
+  "generated_at": "2026-12-23T16:37:46Z",
+  "pipeline_version": "0.1.0",
+  "pipeline_code_sha256": "703d4629336cb8931e490a759d5ea5a94d1b88f50b4111d2763267e75efe0728",
+  "input_fingerprint": {
+    "period": "2026-10",
+    "product": "VJ146A3",
+    "layer": "NearNadir_Composite_Snow_Free",
+    "tiles": [
+      "h21v05",
+      "h22v05"
+    ],
+    "lit_thresholds": [
+      1.0,
+      5.0,
+      10.0
+    ],
+    "coverage_gates": [
+      0.8,
+      0.9
+    ],
+    "supersample": 4,
+    "granules": [
+      {
+        "id": "VJ146A3.A2026274.h21v05.002.2026318150409.h5",
+        "sha256": "df0e9c7a2c922bb2550edbc58a906d7f2c213fc89a83b22c0f606c567be412e3"
+      },
+      {
+        "id": "VJ146A3.A2026274.h22v05.002.2026318150417.h5",
+        "sha256": "f7863054ddd499fb3a05d453b28903b0ca3c2cef127eff6251804fd3aadd9a22"
+      }
+    ],
+    "boundary_sha256": "2119d965418a2bc2c43f6bfcd447b90f3337dcebbc1c6231d7590f0972f083de",
+    "expected_boundary_sha256": null,
+    "allow_assumed_layer_metadata": false,
+    "governorates_reference_sha256": "a2192c97812b6718a0b6372fd2aaa3ebd253f7d8e13c27852eb3ffd38cca92ff",
+    "pipeline_version": "0.1.0",
+    "pipeline_code_sha256": "703d4629336cb8931e490a759d5ea5a94d1b88f50b4111d2763267e75efe0728"
+  },
+  "discovery": {
+    "source": "cmr_live",
+    "endpoint": "https://cmr.earthdata.nasa.gov/search/granules.json",
+    "query": {
+      "product": "VJ146A3",
+      "start_month": "2026-10",
+      "end_month": "2026-10",
+      "tiles": [
+        "h21v05",
+        "h22v05"
+      ]
+    }
+  },
+  "granules": [
+    {
+      "producer_granule_id": "VJ146A3.A2026274.h21v05.002.2026318150409.h5",
+      "product": "VJ146A3",
+      "tile": "h21v05",
+      "month": "2026-10",
+      "collection": "002",
+      "production_datetime_utc": "2026-11-14T15:04:09Z",
+      "concept_id": "G4411824813-LAADS",
+      "time_start": "2026-10-01T00:00:00.000Z",
+      "time_end": "2026-11-01T00:00:00.000Z",
+      "cmr_granule_size_mb": 91.1605100631714,
+      "data_host": "data.laadsdaac.earthdatacloud.nasa.gov",
+      "warnings": [],
+      "size_bytes": 95588723,
+      "sha256": "df0e9c7a2c922bb2550edbc58a906d7f2c213fc89a83b22c0f606c567be412e3",
+      "reused_existing_raw_file": false,
+      "hdf5": {
+        "product": "VJ146A3",
+        "tile_h": 21,
+        "tile_v": 5,
+        "collection": "002",
+        "layer_path": "HDFEOS/GRIDS/VIIRS_Grid_DNB_2d/Data Fields/NearNadir_Composite_Snow_Free",
+        "layer_dtype": "float32",
+        "layer_shape": [
+          2400,
+          2400
+        ],
+        "scale_factor": 1.0,
+        "offset": 0.0,
+        "fill_value": null,
+        "units": "nWatts/(cm^2 sr)",
+        "num_layer_path": "HDFEOS/GRIDS/VIIRS_Grid_DNB_2d/Data Fields/NearNadir_Composite_Snow_Free_Num",
+        "num_scale_factor": 1.0,
+        "num_fill_value": null
+      },
+      "quality_status": "read_ok"
+    },
+    {
+      "producer_granule_id": "VJ146A3.A2026274.h22v05.002.2026318150417.h5",
+      "product": "VJ146A3",
+      "tile": "h22v05",
+      "month": "2026-10",
+      "collection": "002",
+      "production_datetime_utc": "2026-11-14T15:04:17Z",
+      "concept_id": "G4411824810-LAADS",
+      "time_start": "2026-10-01T00:00:00.000Z",
+      "time_end": "2026-11-01T00:00:00.000Z",
+      "cmr_granule_size_mb": 97.492169380188,
+      "data_host": "data.laadsdaac.earthdatacloud.nasa.gov",
+      "warnings": [],
+      "size_bytes": 102227949,
+      "sha256": "f7863054ddd499fb3a05d453b28903b0ca3c2cef127eff6251804fd3aadd9a22",
+      "reused_existing_raw_file": false,
+      "hdf5": {
+        "product": "VJ146A3",
+        "tile_h": 22,
+        "tile_v": 5,
+        "collection": "002",
+        "layer_path": "HDFEOS/GRIDS/VIIRS_Grid_DNB_2d/Data Fields/NearNadir_Composite_Snow_Free",
+        "layer_dtype": "float32",
+        "layer_shape": [
+          2400,
+          2400
+        ],
+        "scale_factor": 1.0,
+        "offset": 0.0,
+        "fill_value": null,
+        "units": "nWatts/(cm^2 sr)",
+        "num_layer_path": "HDFEOS/GRIDS/VIIRS_Grid_DNB_2d/Data Fields/NearNadir_Composite_Snow_Free_Num",
+        "num_scale_factor": 1.0,
+        "num_fill_value": null
+      },
+      "quality_status": "read_ok"
+    }
+  ],
+  "discarded_duplicate_granules": [],
+  "boundaries": {
+    "source": "hdx",
+    "dataset_id": "cod-ab-syr",
+    "dataset_title": "Syrian Arab Republic - Subnational Administrative Boundaries",
+    "dataset_version": null,
+    "dataset_date": "[2020-12-17T00:00:00 TO 2024-04-01T23:59:59]",
+    "license_title": "Creative Commons Attribution for Intergovernmental Organisations (CC BY-IGO)",
+    "resource_name": "syr_admin_boundaries.geojson.zip",
+    "resource_format": "GeoJSON",
+    "resource_last_modified": "2026-12-18T15:54:39.459094",
+    "resource_url_host": "data.humdata.org",
+    "resource_size_bytes": 3689428,
+    "resource_sha256": "2119d965418a2bc2c43f6bfcd447b90f3337dcebbc1c6231d7590f0972f083de",
+    "parsed_as": "geojson:syr_admin1.geojson",
+    "feature_count": 14,
+    "resources_skipped": [
+      "syr_admin_boundaries.gdb.zip [Geodatabase]",
+      "syr_admin_boundaries.xlsx [XLSX]"
+    ],
+    "attribution": "Administrative boundaries: UN OCHA / UNCS via HDX (CC BY-IGO); geometry used as fetched, no simplification for analysis. Boundaries and names do not imply any position on legal status.",
+    "governorates_reference": {
+      "reference_file": "governorates.json",
+      "reference_sha256": "a2192c97812b6718a0b6372fd2aaa3ebd253f7d8e13c27852eb3ffd38cca92ff",
+      "boundary_source_selected": "hdx-ocha-cod-ab-syr",
+      "attribution_ar": "الحدود الإدارية: UN OCHA / UNCS عبر HDX (CC BY-IGO) — مع ذكر أي تعديل (تبسيط/تحويل صيغة)."
+    },
+    "matched": [
+      {
+        "iso3166_2": "SY-DI",
+        "name_en": "Damascus",
+        "name_ar": "دمشق",
+        "matched_by": "pcode:SYR.001",
+        "source_pcode": "SYR.001",
+        "source_name_en": "Damascus",
+        "source_name_ar": "دمشق",
+        "ring_count": 1
+      },
+      {
+        "iso3166_2": "SY-HL",
+        "name_en": "Aleppo",
+        "name_ar": "حلب",
+        "matched_by": "pcode:SYR.002",
+        "source_pcode": "SYR.002",
+        "source_name_en": "Aleppo",
+        "source_name_ar": "حلب",
+        "ring_count": 1
+      },
+      {
+        "iso3166_2": "SY-RD",
+        "name_en": "Rural Damascus",
+        "name_ar": "ريف دمشق",
+        "matched_by": "pcode:SYR.003",
+        "source_pcode": "SYR.003",
+        "source_name_en": "Rural Damascus",
+        "source_name_ar": "ريف دمشق",
+        "ring_count": 2
+      },
+      {
+        "iso3166_2": "SY-HI",
+        "name_en": "Homs",
+        "name_ar": "حمص",
+        "matched_by": "pcode:SYR.004",
+        "source_pcode": "SYR.004",
+        "source_name_en": "Homs",
+        "source_name_ar": "حمص",
+        "ring_count": 1
+      },
+      {
+        "iso3166_2": "SY-HM",
+        "name_en": "Hama",
+        "name_ar": "حماة",
+        "matched_by": "pcode:SYR.005",
+        "source_pcode": "SYR.005",
+        "source_name_en": "Hama",
+        "source_name_ar": "حماة",
+        "ring_count": 1
+      },
+      {
+        "iso3166_2": "SY-LA",
+        "name_en": "Lattakia",
+        "name_ar": "اللاذقية",
+        "matched_by": "pcode:SYR.006",
+        "source_pcode": "SYR.006",
+        "source_name_en": "Lattakia",
+        "source_name_ar": "اللاذقية",
+        "ring_count": 1
+      },
+      {
+        "iso3166_2": "SY-ID",
+        "name_en": "Idleb",
+        "name_ar": "إدلب",
+        "matched_by": "pcode:SYR.007",
+        "source_pcode": "SYR.007",
+        "source_name_en": "Idleb",
+        "source_name_ar": "إدلب",
+        "ring_count": 1
+      },
+      {
+        "iso3166_2": "SY-HA",
+        "name_en": "Al-Hasakeh",
+        "name_ar": "الحسكة",
+        "matched_by": "pcode:SYR.008",
+        "source_pcode": "SYR.008",
+        "source_name_en": "Al-Hasakeh",
+        "source_name_ar": "الحسكة",
+        "ring_count": 1
+      },
+      {
+        "iso3166_2": "SY-DY",
+        "name_en": "Deir-ez-Zor",
+        "name_ar": "دير الزور",
+        "matched_by": "pcode:SYR.009",
+        "source_pcode": "SYR.009",
+        "source_name_en": "Deir-ez-Zor",
+        "source_name_ar": "دير الزور",
+        "ring_count": 1
+      },
+      {
+        "iso3166_2": "SY-TA",
+        "name_en": "Tartous",
+        "name_ar": "طرطوس",
+        "matched_by": "pcode:SYR.010",
+        "source_pcode": "SYR.010",
+        "source_name_en": "Tartous",
+        "source_name_ar": "طرطوس",
+        "ring_count": 2
+      },
+      {
+        "iso3166_2": "SY-RA",
+        "name_en": "Ar-Raqqa",
+        "name_ar": "الرقة",
+        "matched_by": "pcode:SYR.011",
+        "source_pcode": "SYR.011",
+        "source_name_en": "Ar-Raqqa",
+        "source_name_ar": "الرقة",
+        "ring_count": 1
+      },
+      {
+        "iso3166_2": "SY-DR",
+        "name_en": "Dar'a",
+        "name_ar": "درعا",
+        "matched_by": "pcode:SYR.012",
+        "source_pcode": "SYR.012",
+        "source_name_en": "Dar'a",
+        "source_name_ar": "درعا",
+        "ring_count": 1
+      },
+      {
+        "iso3166_2": "SY-SU",
+        "name_en": "As-Sweida",
+        "name_ar": "السويداء",
+        "matched_by": "pcode:SYR.013",
+        "source_pcode": "SYR.013",
+        "source_name_en": "As-Sweida",
+        "source_name_ar": "السويداء",
+        "ring_count": 1
+      },
+      {
+        "iso3166_2": "SY-QU",
+        "name_en": "Quneitra",
+        "name_ar": "القنيطرة",
+        "matched_by": "pcode:SYR.014",
+        "source_pcode": "SYR.014",
+        "source_name_en": "Quneitra",
+        "source_name_ar": "القنيطرة",
+        "ring_count": 1
+      }
+    ]
+  },
+  "grid": {
+    "bbox_wsen": [
+      35.6,
+      32.0,
+      42.5,
+      37.4
+    ],
+    "rows": 1296,
+    "cols": 1656,
+    "dx_degrees": 0.004166666666666666,
+    "dy_degrees": 0.004166666666666666,
+    "weight_stats": {
+      "assigned_subpixels": 17062514,
+      "overlap_subpixels": 0,
+      "weighted_pixels": 1069272
+    }
+  },
+  "method": {
+    "layer": "NearNadir_Composite_Snow_Free",
+    "layer_status": "candidate main layer (docs/methodology.md 2.3); AllAngle sensitivity is a separate run, never mixed in",
+    "quality_rule": "QA 0 only for headline values; QA 1 only in *_incl_qa1_sensitivity; QA 2 (gap-filled) excluded everywhere; negative/fill radiance treated as missing and counted",
+    "sol_definition": "sum(w * A * L) over valid pixels, w = fractional pixel weight inside the governorate, A = exact spherical pixel area km2, L = radiance nW cm-2 sr-1; an area-weighted radiance index, not total light output in watts",
+    "fractional_weights": "supersampled scanline rasterisation, 4x4 subpixels per pixel, even-odd fill; approximation error shrinks with supersample",
+    "lit_thresholds": [
+      1.0,
+      5.0,
+      10.0
+    ],
+    "lit_rule": "radiance strictly greater than threshold",
+    "coverage_gates": {
+      "main_min": 0.9,
+      "low_quality_min": 0.8,
+      "below_low": "headline values withheld (null), status missing_coverage, observed values retained for audit",
+      "reference_lit_mask_gate": "not applied: no frozen reference lit mask exists yet (docs/methodology.md 4.3)"
+    },
+    "flare_masked": false,
+    "flare_note": "gas-flare masking is NOT applied (no frozen GGFR/GFMR mask yet); eastern governorates include flare radiance. Do not publish as the final headline series.",
+    "land_only": "denominators are governorate polygon area; sea pixels outside the polygons never enter any aggregate"
+  },
+  "warnings": [
+    "VJ146A3.A2026274.h21v05.002.2026318150409.h5: layer metadata: NearNadir_Composite_Snow_Free: no scale_factor attribute in file; using documented default 1.0 for dtype float32 (Black Marble User Guide Collection 2.0 (Oct 2024), Appendix C)",
+    "VJ146A3.A2026274.h21v05.002.2026318150409.h5: layer metadata: NearNadir_Composite_Snow_Free: no offset/add_offset attribute in file; using documented default 0.0 (Black Marble User Guide Collection 2.0 (Oct 2024), Appendix C)",
+    "VJ146A3.A2026274.h21v05.002.2026318150409.h5: layer metadata: NearNadir_Composite_Snow_Free: _FillValue attribute [-999.9000244140625] is not a number; treating fill as unknown (verify against first real file)",
+    "VJ146A3.A2026274.h21v05.002.2026318150409.h5: num layer metadata: NearNadir_Composite_Snow_Free_Num: no scale_factor attribute in file; using documented default 1.0 for dtype uint16 (Black Marble User Guide Collection 2.0 (Oct 2024), Appendix C)",
+    "VJ146A3.A2026274.h21v05.002.2026318150409.h5: num layer metadata: NearNadir_Composite_Snow_Free_Num: no offset/add_offset attribute in file; using documented default 0.0 (Black Marble User Guide Collection 2.0 (Oct 2024), Appendix C)",
+    "VJ146A3.A2026274.h21v05.002.2026318150409.h5: num layer metadata: NearNadir_Composite_Snow_Free_Num: _FillValue attribute [65535] is not a number; treating fill as unknown (verify against first real file)",
+    "VJ146A3.A2026274.h22v05.002.2026318150417.h5: layer metadata: NearNadir_Composite_Snow_Free: no scale_factor attribute in file; using documented default 1.0 for dtype float32 (Black Marble User Guide Collection 2.0 (Oct 2024), Appendix C)",
+    "VJ146A3.A2026274.h22v05.002.2026318150417.h5: layer metadata: NearNadir_Composite_Snow_Free: no offset/add_offset attribute in file; using documented default 0.0 (Black Marble User Guide Collection 2.0 (Oct 2024), Appendix C)",
+    "VJ146A3.A2026274.h22v05.002.2026318150417.h5: layer metadata: NearNadir_Composite_Snow_Free: _FillValue attribute [-999.9000244140625] is not a number; treating fill as unknown (verify against first real file)",
+    "VJ146A3.A2026274.h22v05.002.2026318150417.h5: num layer metadata: NearNadir_Composite_Snow_Free_Num: no scale_factor attribute in file; using documented default 1.0 for dtype uint16 (Black Marble User Guide Collection 2.0 (Oct 2024), Appendix C)",
+    "VJ146A3.A2026274.h22v05.002.2026318150417.h5: num layer metadata: NearNadir_Composite_Snow_Free_Num: no offset/add_offset attribute in file; using documented default 0.0 (Black Marble User Guide Collection 2.0 (Oct 2024), Appendix C)",
+    "VJ146A3.A2026274.h22v05.002.2026318150417.h5: num layer metadata: NearNadir_Composite_Snow_Free_Num: _FillValue attribute [65535] is not a number; treating fill as unknown (verify against first real file)"
+  ]
+}
