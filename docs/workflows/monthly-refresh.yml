@@ -214,6 +214,33 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
+      # Unified output schema: period is canonical, month is its alias,
+      # index is the national headline SOL (null only when withheld).
+      - name: Validate outputs
+        run: |
+          python3 - <<'PY'
+          import json, re, sys
+          latest = json.load(open("site/data/latest.json"))
+          errors = []
+          period = latest.get("period")
+          if not (isinstance(period, str) and re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", period)):
+              errors.append(f"period must be YYYY-MM, got {period!r}")
+          if latest.get("month") != period:
+              errors.append(f"month {latest.get('month')!r} != period {period!r}")
+          if "index" not in latest:
+              errors.append("index missing")
+          elif latest["index"] is not None and not isinstance(latest["index"], (int, float)):
+              errors.append(f"index must be number or null, got {latest['index']!r}")
+          national = next((r for r in latest.get("rows", []) if r.get("level") == "national"), None)
+          if national is None:
+              errors.append("no national row")
+          elif latest.get("index") != national.get("sol"):
+              errors.append("index != national sol")
+          if errors:
+              print("::error::Validate outputs: " + "; ".join(errors)); sys.exit(1)
+          print(f"outputs valid: period={period} month={latest['month']} index={latest['index']}")
+          PY
+
       # Fingerprints of the raw bytes survive; the bytes do not.
       - name: Fingerprint raw granules (SHA-256)
         if: always()

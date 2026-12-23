@@ -1136,6 +1136,10 @@ class SiteDataTest(unittest.TestCase):
                 self.assertTrue((site / name).stat().st_size > 0, name)
             latest = json.loads((site / "latest.json").read_text())
             self.assertEqual(latest["period"], "2026-10")
+            # Unified schema: month aliases period, index = national SOL.
+            self.assertEqual(latest["month"], latest["period"])
+            self.assertEqual(latest["index"], 10.0)
+            self.assertIn("national SOL", latest["index_definition"])
             geo = json.loads((site / "governorates.geojson").read_text())
             self.assertEqual(len(geo["features"]), 14)
             cities = json.loads((site / "cities.json").read_text())

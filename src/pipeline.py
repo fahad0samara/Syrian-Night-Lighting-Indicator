@@ -2348,6 +2348,26 @@ def _geojson_geometry(rings: Sequence[Ring]) -> dict[str, Any]:
     return {"type": "MultiPolygon", "coordinates": coords}
 
 
+def _headline_fields(period: str, rows: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+    """Unified top-level schema aliases for validators/consumers.
+
+    Canonical field is ``period`` (YYYY-MM); ``month`` is its exact alias
+    and ``index`` is the national headline SOL (null when withheld by
+    coverage gates, never zero-filled). One definition, used by both
+    the aggregates document and site/data/latest.json, so the pipeline
+    and the workflow's Validate outputs step cannot drift apart.
+    """
+    national = next((r for r in rows if r.get("level") == "national"), None)
+    return {
+        "month": period,
+        "index": national.get("sol") if national else None,
+        "index_definition": "national SOL (area-weighted radiance "
+        "index, nW cm-2 sr-1 * km2); null when withheld by coverage "
+        "gates; month is an alias of period",
+    }
+
+
+
 def write_site_data(
     site_dir: Path,
     *,
@@ -2369,6 +2389,7 @@ def write_site_data(
     by_iso = {r["iso3166_2"]: r for r in rows}
     latest = {
         **dict(aggregates_doc),
+        **_headline_fields(aggregates_doc["period"], rows),
         "generated_at": generated_at,
         "note": "Latest monthly aggregates; flare_masked=false, see "
         "provenance. Null headline values are withheld by coverage "
@@ -2802,6 +2823,7 @@ def run_monthly(
         "layer": config.layer,
         "generated_at": generated_at,
         "flare_masked": False,
+        **_headline_fields(period, rows),
         "method_summary": method["sol_definition"],
         "provenance_file": paths["provenance"].name,
         "rows": rows,
