@@ -1,0 +1,21 @@
+# Syrian Night Lighting Indicator — runtime requirements.
+#
+# Intentionally EMPTY of packages: the runtime is Python >= 3.11 standard
+# library only (urllib for metadata/downloads, json/csv, hashlib for
+# provenance checksums, statistics, tomllib). `pip install -r
+# requirements.txt` therefore installs nothing, on purpose — that is the
+# free-tier / no-surprise-dependency guarantee, not an oversight.
+#
+# For tests (the only thing default CI installs):
+#     pip install "pytest>=8,<9"
+# or, once the package layout under src/ has landed:
+#     pip install -e ".[dev]"
+#
+# Heavy geospatial packages are OPTIONAL and documented in pyproject.toml
+# under the `geo` extra (numpy, rasterio, shapely, pyproj). Install them
+# only on a machine that reads real raster files:
+#     pip install -e ".[geo]"
+# They must never be added here: CI and the unit tests must keep running
+# offline, on miniature fixtures, with no data download and no secrets.
+#
+# No credentials, tokens, or private index URLs in this file, ever.

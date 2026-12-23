@@ -1,0 +1,88 @@
+# Syrian Night Lighting Indicator — Python project configuration.
+#
+# Policy (see docs/testing.md):
+#   * Standard library first. The runtime dependency list is intentionally
+#     EMPTY: metadata discovery, parsing, aggregation of already-extracted
+#     values, JSON/CSV output and the test suite must work with no
+#     third-party package installed.
+#   * Heavy geospatial dependencies are OPTIONAL extras, installed only on
+#     the machine that actually reads raster files (locally or in a future,
+#     explicitly approved data job) — never in the default CI, never needed
+#     to run the unit tests, and never imported at module import time by
+#     stdlib-only code paths (import them lazily, behind a clear error).
+#   * No secrets in this file, ever. The NASA Earthdata token and any EOG
+#     credential live outside the repository (environment / secret store).
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "syrian-night-lighting-indicator"
+version = "0.1.0"
+description = "Monthly night-lighting indicator for Syria and its 14 governorates from public satellite data (NASA Black Marble / VIIRS), with explicit gaps and provenance."
+readme = "README.md"
+# 3.11+ for tomllib and modern typing; CI tests 3.11 and 3.12.
+requires-python = ">=3.11"
+# No licence field yet: code/data licensing is still an open owner decision
+# (see README "النسبة والترخيص"). Do not invent one here.
+dependencies = []
+
+[project.optional-dependencies]
+# Test/lint tooling only. This is the ONLY extra the default CI installs
+# (and CI installs pytest directly, without building this package).
+dev = [
+    "pytest>=8,<9",
+    "ruff>=0.6",
+]
+# Heavy raster/vector stack — OPTIONAL, local data work only.
+#   h5py     : reading Black Marble HDF-EOS5 granules; the ONLY third-party
+#              package src/pipeline.py needs (installed alone in the
+#              monthly-refresh ingest job, docs/workflows/monthly-refresh.yml)
+#   numpy    : array maths over extracted pixel values
+#   rasterio : reading Black Marble / VNL GeoTIFF/HDF-derived rasters (GDAL)
+#   shapely  : governorate polygon geometry and zonal masking
+#   pyproj   : CRS transforms for boundaries and flare locations
+# Deliberately NOT included: geopandas/pandas (pull in a large stack; add a
+# separate extra only if a concrete need is documented), requests/httpx
+# (stdlib urllib covers metadata discovery and downloads).
+geo = [
+    "h5py>=3.10,<4",
+    "numpy>=1.26",
+    "rasterio>=1.3",
+    "shapely>=2.0",
+    "pyproj>=3.6",
+]
+
+# Code currently lives as flat modules under src/ (imported in tests via
+# the pytest pythonpath below), so the built distribution is intentionally
+# near-empty: `pip install -e .` is useful only to install the extras.
+# If the code becomes a package, adjust this section — CI does not
+# build/install the package, so CI stays green either way.
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# Lets tests import the package from src/ (and helpers from the repo root)
+# without installing anything. Requires pytest >= 7.
+pythonpath = ["src", "."]
+addopts = "-q --strict-markers --strict-config -p no:cacheprovider"
+markers = [
+    "unit: fast, offline, stdlib-only tests on miniature fixtures (the default CI suite)",
+    "honesty: site/data honesty checks — copy claims, gaps-not-zeros, provenance, caveats",
+    "network: touches the network or a real data source; NEVER run in default CI, local/manual only",
+    "integration: needs real downloaded data or the optional geo stack; NEVER run in default CI",
+    "slow: noticeably slow tests; excluded from default CI",
+]
+# Default collection must stay offline and fixture-based. Anything that
+# downloads data, needs a token, or needs the geo extra MUST carry the
+# network/integration marker so CI's `-m "not network and not integration
+# and not slow"` excludes it by construction.
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I"]

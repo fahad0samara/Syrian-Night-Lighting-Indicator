@@ -1,0 +1,349 @@
+/* مؤشر الإضاءة الليلية — سوريا | نموذج داخلي تجريبي
+   لغة لون بروح NASA Black Marble: ذهبي = ازدياد، بنفسجي = خفوت، على ليل شبه أسود.
+   بيانات تجريبية للتصميم فقط — ليست قياسات. بلا مكتبات أو خطوط خارجية. */
+
+:root {
+  --bg: #07090f;
+  --bg-raise: #0d1119;
+  --panel: #10151f;
+  --panel-2: #141b28;
+  --border: #263145;
+  --border-strong: #3d4f6d;
+  --text: #f5f1e6;
+  --muted: #c9d2e0;
+  --faint: #a3b0c2;
+  --gold: #ffc95c;
+  --gold-bright: #ffe3a3;
+  --gold-ink: #241703;
+  --violet: #b79cff;
+  --violet-deep: #5b439e;
+  --warn-bg: #2a1e08;
+  --warn-border: #a97c1f;
+  --warn-text: #ffd98a;
+  --focus: #9fd8ff;
+  --radius: 14px;
+  --shadow: 0 12px 32px rgba(0, 0, 0, .5);
+}
+
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+
+body {
+  margin: 0;
+  background:
+    radial-gradient(1000px 460px at 82% -160px, rgba(255, 201, 92, .09), transparent 62%),
+    radial-gradient(760px 420px at 4% 0, rgba(91, 67, 158, .14), transparent 62%),
+    var(--bg);
+  color: var(--text);
+  font-family: "Segoe UI", Tahoma, "Noto Kufi Arabic", "Noto Sans Arabic", Arial, sans-serif;
+  line-height: 1.75;
+  font-size: 16px;
+}
+
+.wrap { width: min(1200px, 100% - 2rem); margin-inline: auto; }
+
+.sr-only {
+  position: absolute; width: 1px; height: 1px; margin: -1px;
+  padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+
+.skip-link {
+  position: absolute; inset-inline-start: 1rem; top: -4rem; z-index: 50;
+  background: var(--gold); color: var(--gold-ink); font-weight: 700;
+  padding: .5rem 1rem; border-radius: 0 0 10px 10px; text-decoration: none;
+  transition: top .15s ease;
+}
+.skip-link:focus { top: 0; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: 6px; }
+
+/* شريط التحذير التجريبي */
+.demo-strip {
+  background: var(--warn-bg);
+  border-bottom: 2px solid var(--warn-border);
+  color: var(--warn-text);
+  padding: .65rem 1rem;
+  text-align: center;
+  font-size: .95rem;
+}
+.demo-strip strong { color: #ffe9b8; }
+.demo-strip__icon { margin-inline-end: .35rem; }
+
+/* الترويسة */
+.site-header { padding: 2.4rem 0 1.2rem; }
+.eyebrow { margin: 0; color: var(--violet); font-weight: 700; font-size: .92rem; }
+h1 { margin: .2rem 0 .5rem; font-size: clamp(1.8rem, 4.4vw, 2.7rem); line-height: 1.3; max-width: 22em; }
+.lede { margin: 0; color: var(--muted); max-width: 46rem; font-size: 1.05rem; }
+.header-status { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1.1rem; }
+.badge {
+  display: inline-block; padding: .3rem .8rem; border-radius: 999px;
+  font-size: .88rem; font-weight: 700; border: 1.5px solid var(--border-strong);
+  color: var(--muted); background: var(--bg-raise);
+}
+.badge--demo { background: var(--warn-bg); border-color: var(--warn-border); color: var(--warn-text); }
+
+main section { margin: 2.2rem 0; }
+.section-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: .4rem 1rem; margin-bottom: 1rem; }
+.section-head h2 { margin: 0; font-size: 1.45rem; }
+.section-note { margin: 0; color: var(--faint); font-size: .93rem; }
+
+.tag {
+  align-self: flex-start;
+  font-size: .78rem; font-weight: 700; color: var(--warn-text);
+  border: 1px solid var(--warn-border); background: rgba(255, 201, 92, .08);
+  padding: .08rem .6rem; border-radius: 999px; white-space: nowrap;
+}
+
+/* أدوات التحكم */
+.controls {
+  display: flex; flex-wrap: wrap; gap: 1rem 1.4rem; align-items: end;
+  background: var(--panel); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 1rem 1.15rem; margin-top: 1.4rem;
+}
+.field { display: flex; flex-direction: column; gap: .35rem; }
+.field > span { font-size: .9rem; font-weight: 700; color: var(--muted); }
+.field-hint { color: var(--faint); font-weight: 400; font-size: .82rem; }
+.field select, .field input[type="search"] {
+  background: var(--bg-raise); color: var(--text);
+  border: 1.5px solid var(--border-strong); border-radius: 10px;
+  padding: .55rem .8rem; font: inherit; min-height: 2.75rem;
+}
+.field select { min-width: 11rem; }
+.field--search input { min-width: min(15rem, 70vw); }
+.field input::placeholder { color: var(--faint); }
+
+.segmented { display: inline-flex; width: fit-content; border: 1.5px solid var(--border-strong); border-radius: 10px; overflow: hidden; }
+.seg-btn {
+  appearance: none; border: 0; background: var(--bg-raise); color: var(--muted);
+  font: inherit; font-weight: 700; padding: .55rem 1.05rem; cursor: pointer; min-height: 2.75rem;
+}
+.seg-btn + .seg-btn { border-inline-start: 1px solid var(--border); }
+.seg-btn:hover { color: var(--text); background: var(--panel-2); }
+.seg-btn.is-active { background: var(--gold); color: var(--gold-ink); }
+
+.check { display: inline-flex; align-items: center; gap: .55rem; cursor: pointer; padding-bottom: .55rem; color: var(--muted); font-weight: 600; }
+.check input { width: 1.25rem; height: 1.25rem; accent-color: var(--gold); cursor: pointer; }
+
+/* التخطيط: الملخّص يمينًا (بداية القراءة)، الخريطة أكبر عنصر */
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.55fr); gap: 1rem; align-items: stretch; }
+.panel {
+  background: var(--panel); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 1.15rem 1.25rem; box-shadow: var(--shadow);
+}
+.panel-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
+.panel-head h3 { margin: 0; font-size: 1.18rem; }
+.panel-note { color: var(--muted); font-size: .93rem; margin: .7rem 0 1rem; }
+.panel-note strong { color: var(--warn-text); }
+
+/* مسرح الخريطة: ليل شبه أسود بنقاط خافتة جدًا — الإضاءة هي البطل، لا زخرفة */
+.map-stage {
+  position: relative;
+  background:
+    radial-gradient(circle, rgba(245, 241, 230, .16) 1px, transparent 1.4px) 0 0 / 46px 46px,
+    radial-gradient(circle, rgba(255, 201, 92, .10) 1px, transparent 1.4px) 23px 31px / 64px 64px,
+    radial-gradient(120% 120% at 50% 40%, #0c1018 0%, #05070b 78%);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 1rem .9rem .9rem;
+}
+.compass {
+  position: absolute; top: .55rem; inset-inline-end: .8rem;
+  color: var(--faint); font-size: .8rem; font-weight: 700; letter-spacing: .02em;
+}
+
+.tile-map {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-auto-rows: minmax(4.3rem, auto);
+  gap: .45rem;
+  direction: rtl;
+  margin-top: 1.1rem;
+}
+.tile {
+  appearance: none; font: inherit; cursor: pointer;
+  border: 1.5px solid var(--border-strong); border-radius: 10px;
+  color: var(--text); padding: .35rem .25rem;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .05rem;
+  transition: transform .12s ease, border-color .12s ease, box-shadow .12s ease;
+  min-height: 3.6rem; min-width: 0; overflow-wrap: anywhere;
+}
+.tile:hover { transform: translateY(-2px); border-color: var(--gold-bright); }
+.tile__name { font-weight: 800; font-size: .95rem; line-height: 1.35; text-shadow: 0 1px 6px rgba(0,0,0,.85); }
+.tile__cat { font-size: .72rem; line-height: 1.3; font-weight: 700; }
+/* ذهبي = ازدياد (توهّج متناسب مع الفئة فقط)، بنفسجي = خفوت، منقوش = غياب رصد */
+.tile--up      { background: radial-gradient(120% 130% at 50% 45%, #8a6414 0%, #57400e 58%, #33270a 100%); box-shadow: 0 0 18px rgba(255, 201, 92, .28) inset, 0 0 10px rgba(255, 201, 92, .14); }
+.tile--up .tile__cat { color: var(--gold-bright); }
+.tile--stable  { background: #1b2434; }
+.tile--stable .tile__cat { color: var(--muted); }
+.tile--down    { background: radial-gradient(120% 130% at 50% 45%, #4a3482 0%, #34245e 58%, #20163d 100%); }
+.tile--down .tile__cat { color: #d9ccff; }
+.tile--missing {
+  background:
+    repeating-linear-gradient(45deg, rgba(163, 176, 194, .20) 0 5px, transparent 5px 11px),
+    #11161f;
+  border-style: dashed;
+}
+.tile--missing .tile__cat { color: var(--faint); }
+.tile.is-selected {
+  border-color: var(--gold-bright); border-width: 3px;
+  box-shadow: 0 0 0 3px rgba(255, 201, 92, .4), var(--shadow);
+}
+.tile-map.hide-labels .tile__name,
+.tile-map.hide-labels .tile__cat { visibility: hidden; }
+
+.legend { display: flex; flex-wrap: wrap; gap: .5rem 1.2rem; margin-top: 1rem; color: var(--muted); font-size: .9rem; align-items: center; }
+.swatch { display: inline-block; width: 1rem; height: 1rem; border-radius: 4px; border: 1px solid var(--border-strong); vertical-align: -0.18rem; margin-inline-end: .35rem; }
+.swatch--up { background: #8a6414; }
+.swatch--stable { background: #1b2434; }
+.swatch--down { background: #4a3482; }
+.swatch--missing { background: repeating-linear-gradient(45deg, rgba(163,176,194,.35) 0 3px, #11161f 3px 7px); border-style: dashed; }
+.legend-note { color: var(--faint); font-size: .85rem; }
+
+/* ملخّص المحافظة: جملة بلغة بسيطة قبل أي تفصيل */
+.detail-region { color: var(--violet); font-weight: 700; margin: .6rem 0 .3rem; }
+.detail-verdict { font-size: 1.12rem; font-weight: 800; line-height: 1.6; margin: 0 0 .5rem; }
+.detail-verdict .v-up { color: var(--gold); }
+.detail-verdict .v-down { color: var(--violet); }
+.detail-verdict .v-stable { color: var(--muted); }
+.detail-verdict .v-missing { color: var(--faint); }
+.detail-text { color: var(--muted); margin: 0 0 1rem; }
+.detail-facts { margin: 0; display: grid; gap: .6rem; }
+.detail-facts > div {
+  display: flex; justify-content: space-between; gap: 1rem;
+  border-top: 1px dashed var(--border); padding-top: .6rem;
+}
+.detail-facts dt { color: var(--faint); font-weight: 700; font-size: .92rem; white-space: nowrap; }
+.detail-facts dd { margin: 0; font-weight: 700; text-align: end; }
+.detail-actions { display: flex; gap: .7rem; margin-top: 1.2rem; flex-wrap: wrap; }
+.btn {
+  appearance: none; font: inherit; font-weight: 700; cursor: pointer;
+  border-radius: 10px; padding: .55rem 1.1rem; min-height: 2.75rem;
+}
+.btn--ghost { background: transparent; color: var(--gold); border: 1.5px solid var(--warn-border); }
+.btn--ghost:hover { background: rgba(255, 201, 92, .12); }
+
+/* قائمة المحافظات */
+.list-panel { margin-top: 1rem; }
+.gov-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(16.5rem, 1fr)); gap: .6rem; }
+.gov-item {
+  width: 100%; appearance: none; font: inherit; cursor: pointer; text-align: start;
+  background: var(--bg-raise); color: var(--text);
+  border: 1.5px solid var(--border); border-radius: 10px;
+  padding: .6rem .85rem; display: flex; justify-content: space-between; align-items: center; gap: .6rem; flex-wrap: wrap;
+  min-height: 3rem;
+}
+.gov-item:hover { border-color: var(--gold); }
+.gov-item.is-selected { border-color: var(--gold); background: rgba(255, 201, 92, .10); }
+.gov-item__name { font-weight: 800; display: inline-flex; align-items: center; gap: .5rem; }
+.gov-item__dot { width: .8rem; height: .8rem; border-radius: 50%; flex: none; border: 1px solid var(--border-strong); }
+.dot--up { background: var(--gold); }
+.dot--stable { background: #46536a; }
+.dot--down { background: var(--violet); }
+.dot--missing { background: repeating-linear-gradient(45deg, rgba(163,176,194,.5) 0 2px, transparent 2px 5px); border-style: dashed; border-radius: 3px; }
+.gov-item__cat { font-size: .8rem; color: var(--warn-text); white-space: nowrap; }
+
+/* كيف تُقرأ */
+.steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; }
+.steps li {
+  background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
+  padding: 1.1rem 1.15rem; box-shadow: var(--shadow);
+}
+.step-num {
+  display: inline-grid; place-items: center; width: 2rem; height: 2rem; border-radius: 50%;
+  background: rgba(255, 201, 92, .14); color: var(--gold); font-weight: 800;
+  border: 1.5px solid var(--warn-border); margin-bottom: .5rem;
+}
+.steps h3 { margin: 0 0 .35rem; font-size: 1.05rem; }
+.steps p { margin: 0; color: var(--muted); font-size: .95rem; }
+.limit-callout {
+  margin: 1rem 0 0; padding: 1rem 1.15rem;
+  border: 1.5px solid var(--violet-deep); border-radius: var(--radius);
+  background: rgba(91, 67, 158, .14); color: var(--muted);
+}
+.limit-callout strong { color: #d9ccff; }
+
+/* الرسم */
+.chart-wrap { position: relative; margin-top: .8rem; }
+#chart { width: 100%; height: auto; display: block; background: #080b11; border: 1px solid var(--border); border-radius: 10px; }
+.chart-grid { stroke: #263145; stroke-width: 1; stroke-dasharray: 4 5; }
+.chart-baseline { stroke: #5a6b85; stroke-width: 1.5; stroke-dasharray: 7 5; }
+.chart-axis-label { fill: var(--faint); font-size: 12.5px; font-family: inherit; direction: ltr; unicode-bidi: plaintext; }
+.chart-baseline-label { fill: var(--faint); font-size: 12px; font-family: inherit; }
+.chart-line { fill: none; stroke: var(--gold); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
+.chart-point { fill: #080b11; stroke-width: 3; cursor: pointer; }
+.chart-point--up { stroke: var(--gold); }
+.chart-point--down { stroke: var(--violet); }
+.chart-point:hover, .chart-point:focus { fill: var(--gold-bright); outline: none; }
+.chart-point:focus-visible { stroke: var(--focus); stroke-width: 4; }
+.chart-gap-marker { fill: rgba(163, 176, 194, .12); stroke: var(--faint); stroke-width: 1.5; stroke-dasharray: 4 3; cursor: pointer; }
+.chart-gap-marker:focus-visible { stroke: var(--focus); stroke-width: 3; outline: none; }
+.chart-gap-label { fill: var(--faint); font-size: 12px; font-weight: 700; font-family: inherit; }
+.chart-watermark { fill: rgba(255, 217, 138, .15); font-size: 27px; font-weight: 800; font-family: inherit; }
+.chart-tooltip {
+  position: absolute; z-index: 5; pointer-events: none;
+  background: #04060a; color: var(--text); border: 1.5px solid var(--warn-border);
+  border-radius: 10px; padding: .45rem .75rem; font-size: .88rem; font-weight: 700;
+  transform: translate(50%, -130%); white-space: nowrap; box-shadow: var(--shadow);
+}
+.chart-caption { color: var(--muted); font-size: .93rem; margin: .8rem 0 0; }
+.chart-table-details { margin-top: 1rem; }
+.chart-table-details summary { cursor: pointer; font-weight: 700; color: var(--violet); padding: .4rem 0; }
+.data-table { width: 100%; border-collapse: collapse; margin-top: .6rem; }
+.data-table caption { text-align: start; color: var(--warn-text); font-weight: 700; padding-bottom: .5rem; }
+.data-table th, .data-table td { border: 1px solid var(--border); padding: .5rem .8rem; text-align: start; }
+.data-table th { background: var(--panel-2); }
+
+/* التبويبات والمنهجية */
+.tabs { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: -1px; }
+.tab-btn {
+  appearance: none; font: inherit; font-weight: 800; cursor: pointer;
+  background: var(--bg-raise); color: var(--muted);
+  border: 1.5px solid var(--border); border-bottom: 0;
+  border-radius: 12px 12px 0 0; padding: .65rem 1.2rem; min-height: 2.9rem;
+}
+.tab-btn:hover { color: var(--text); }
+.tab-btn.is-active { background: var(--panel); color: var(--gold); border-color: var(--border-strong); }
+.tab-panel { border-radius: 0 var(--radius) var(--radius) var(--radius); }
+.method-list { margin: 0; padding-inline-start: 1.3rem; display: grid; gap: .75rem; color: var(--muted); }
+.method-list strong { color: var(--text); }
+.method-list--warn li::marker { color: var(--violet); }
+.method-list--gates li::marker { color: var(--gold); font-weight: 800; }
+.tab-panel .panel-note { margin: 1.1rem 0 0; }
+
+/* التذييل */
+.site-footer { border-top: 1px solid var(--border); margin-top: 3rem; padding: 1.6rem 0 2.2rem; color: var(--muted); }
+.site-footer p { margin: .25rem 0; }
+.site-footer strong { color: var(--warn-text); }
+.footer-sub { color: var(--faint); font-size: .92rem; }
+
+/* موبايل: الخريطة أولًا، ثم الملخّص — لا لوحات جانبية متزاحمة */
+@media (max-width: 900px) {
+  .layout { grid-template-columns: minmax(0, 1fr); }
+  .map-panel { order: -1; }
+  .steps { grid-template-columns: 1fr; }
+}
+@media (max-width: 560px) {
+  body { font-size: 15.5px; }
+  .panel { padding: 1rem .85rem; }
+  .map-stage { padding: .8rem .45rem .6rem; }
+  .tile-map { grid-auto-rows: minmax(3.2rem, auto); gap: .22rem; }
+  .tile { min-height: 3.2rem; padding: .2rem 0; border-radius: 8px; overflow-wrap: break-word; }
+  .tile__name { font-size: .5rem; line-height: 1.3; max-width: 100%; white-space: nowrap; overflow-wrap: normal; }
+  .tile__cat { font-size: .66rem; }
+  .tile__cat-word { display: none; }
+  .badge { font-size: .8rem; padding: .22rem .6rem; border-radius: 12px; }
+  .controls { flex-direction: column; align-items: stretch; }
+  .field select, .field--search input { width: 100%; min-width: 0; }
+  .segmented { width: 100%; }
+  .seg-btn { flex: 1; }
+  .detail-facts > div { flex-direction: column; gap: .1rem; }
+  .detail-facts dd { text-align: start; }
+  .tab-btn { flex: 1; padding-inline: .5rem; font-size: .92rem; }
+  .chart-tooltip { white-space: normal; max-width: 80vw; }
+  .legend { font-size: .84rem; gap: .45rem .9rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .tile, .skip-link { transition: none; }
+  .tile:hover { transform: none; }
+}

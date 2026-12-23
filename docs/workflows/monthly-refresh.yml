@@ -1,0 +1,368 @@
+# Monthly refresh -- Syrian Night Lighting Indicator (NASA Black Marble)
+#
+# STATUS: DOCUMENTED, NOT ACTIVE. This file lives in docs/workflows/ on
+# purpose. It does nothing until Fahad approves activation and the file
+# is copied to .github/workflows/monthly-refresh.yml. See
+# docs/runbook.md for the activation checklist and recovery procedures,
+# docs/pipeline.md for the pipeline contract, and docs/security.md for
+# the secret-handling rules this file follows:
+#
+#   * manual runs only (workflow_dispatch). There is deliberately no
+#     cron trigger yet: the first runs are watched by hand, one month
+#     at a time (runbook section 2). Adding a cron trigger later is a
+#     separate, explicit decision after a successful manual run.
+#   * four jobs, least privilege: discover (no secret, contents: read),
+#     ingest (EARTHDATA_TOKEN via the earthdata-ingest environment, in
+#     the pipeline step's env only, contents: read), publish (no
+#     Earthdata token, contents: write), alert (issues: write).
+#   * the token is read from the step environment by src/pipeline.py;
+#     it is never interpolated into run:, never a CLI argument, never
+#     echoed, and never part of a URL. A repository-level secret of the
+#     same name also resolves here; an environment secret, when set,
+#     takes precedence and can be restricted to the main branch.
+#   * governorate boundaries are fetched inside the ingest job from
+#     HDX (UN OCHA COD-AB, public, no auth) by src/pipeline.py and
+#     fingerprinted into the provenance record; geometry itself is
+#     not committed by this workflow.
+#   * raw granules (~200 MB/month) are fingerprinted (SHA-256),
+#     processed into small aggregates, and deleted in an if: always()
+#     step. Raw files are never committed and never uploaded as
+#     artifacts (allowlist only).
+#   * a new manifest must pass the shrink / date-regression guard
+#     (src/manifest.py) against the committed manifest before anything
+#     is committed. Failure is loud: red run + GitHub issue. Nothing
+#     is masked, skipped silently, or backfilled with zeros.
+#   * free GitHub only: Actions on a public repo, no paid services,
+#     no external storage. The only pip install is h5py (free), in
+#     the ingest job only, to read the HDF5 granules.
+
+name: monthly-refresh
+
+"on":
+  workflow_dispatch:
+    inputs:
+      period:
+        description: "Month to ingest, YYYY-MM (empty = newest complete month with both tiles)"
+        required: false
+        type: string
+        default: ""
+      product:
+        description: "Black Marble product (never substituted silently)"
+        required: false
+        type: choice
+        options:
+          - VJ146A3
+          - VNP46A3
+        default: VJ146A3
+      allow_shrink:
+        description: "Override the shrink guard (requires override_reason)"
+        required: false
+        type: boolean
+        default: false
+      override_reason:
+        description: "Why the guard override is legitimate (recorded in logs)"
+        required: false
+        type: string
+        default: ""
+
+# Default: read-only. Only the publish job raises its own permissions.
+permissions:
+  contents: read
+
+concurrency:
+  group: monthly-refresh
+  cancel-in-progress: false
+
+env:
+  PYTHON_VERSION: "3.12"
+  AGGREGATES_DIR: data/processed
+  MANIFEST_PATH: data/manifest.json
+  RAW_DIR: work/raw
+
+jobs:
+  discover:
+    name: Discover granules via CMR (keyless)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Validate dispatch inputs
+        env:
+          INPUT_PERIOD: ${{ inputs.period }}
+        run: |
+          if [ -n "$INPUT_PERIOD" ] && ! printf '%s' "$INPUT_PERIOD" | grep -Eq '^20[0-9]{2}-(0[1-9]|1[0-2])$'; then
+            echo "::error::period input must be YYYY-MM, got: $INPUT_PERIOD"
+            exit 1
+          fi
+
+      # CMR metadata search is public: no token, no Authorization header.
+      # With no period input, cmr_discovery.py covers the last 12 complete
+      # months and the pipeline picks the newest month whose two Syria
+      # tiles (h21v05 + h22v05) are both published.
+      - name: Query CMR for Syria tiles
+        env:
+          INPUT_PERIOD: ${{ inputs.period }}
+          INPUT_PRODUCT: ${{ inputs.product }}
+        run: |
+          mkdir -p work/discovery
+          if [ -n "$INPUT_PERIOD" ]; then
+            python3 src/cmr_discovery.py --product "$INPUT_PRODUCT" \
+              --start "$INPUT_PERIOD" --end "$INPUT_PERIOD" \
+              > work/discovery/discovery.json
+          else
+            python3 src/cmr_discovery.py --product "$INPUT_PRODUCT" \
+              > work/discovery/discovery.json
+          fi
+          python3 - <<'PY'
+          import json, os
+          report = json.load(open("work/discovery/discovery.json"))
+          print(f"discovery granules: {report['summary']['total_granules']}, "
+                f"missing cells: {report['summary']['total_missing_cells']}")
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as fh:
+              fh.write("## CMR discovery\n\n")
+              fh.write("Keyless metadata query succeeded; full report is in the "
+                       "`discovery` artifact. Missing months/tiles stay explicit "
+                       "gaps -- never zeros.\n")
+          PY
+
+      - name: Upload discovery report (metadata only)
+        uses: actions/upload-artifact@v4
+        with:
+          name: discovery
+          path: work/discovery/discovery.json
+          if-no-files-found: error
+          retention-days: 30
+
+  ingest:
+    name: Download, process, fingerprint, delete raw
+    needs: discover
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    # Environment secret EARTHDATA_TOKEN, restricted to the main branch
+    # when the environment is configured (runbook section 2). No secret
+    # value exists in this repository.
+    environment: earthdata-ingest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      # h5py is the pipeline's only third-party dependency (reading the
+      # HDF5 granules). Everything else is the standard library; the
+      # boundary shapefile/GeoJSON parsing is stdlib too.
+      - name: Install h5py (ingest job only)
+        run: python3 -m pip install "h5py>=3.10,<4"
+
+      - name: Download discovery report
+        uses: actions/download-artifact@v4
+        with:
+          name: discovery
+          path: work/discovery
+
+      - name: Snapshot committed manifest for the guard
+        run: |
+          mkdir -p work "$AGGREGATES_DIR"
+          if [ -f "$MANIFEST_PATH" ]; then
+            cp "$MANIFEST_PATH" work/manifest.old.json
+          else
+            echo "no committed manifest yet (first run); guard will be skipped once"
+          fi
+
+      # src/pipeline.py contract (docs/pipeline.md): read the token from
+      # the EARTHDATA_TOKEN environment variable only, send it solely as
+      # an Authorization header to allowlisted NASA hosts, fetch ADM1
+      # boundaries from HDX, download the two Syria tiles for the target
+      # month into $RAW_DIR, write small aggregates + provenance (granule
+      # name/production/size/SHA-256, boundary resource SHA-256) into
+      # $AGGREGATES_DIR, and exit non-zero on any failure (401/403
+      # included -- never fall back to unauthenticated download, never
+      # skip a month silently, never fill a gap with zeros).
+      - name: Download granules and build aggregates
+        env:
+          EARTHDATA_TOKEN: ${{ secrets.EARTHDATA_TOKEN }}
+          INPUT_PERIOD: ${{ inputs.period }}
+          INPUT_PRODUCT: ${{ inputs.product }}
+        run: |
+          if [ -z "$EARTHDATA_TOKEN" ]; then
+            echo "::error::EARTHDATA_TOKEN secret is not set (see docs/runbook.md). Failing loudly; no unauthenticated fallback."
+            exit 1
+          fi
+          mkdir -p "$RAW_DIR"
+          python3 src/pipeline.py monthly \
+            --product "$INPUT_PRODUCT" \
+            --discovery work/discovery/discovery.json \
+            --raw-dir "$RAW_DIR" \
+            --out-dir "$AGGREGATES_DIR" \
+            --governorates data/reference/governorates.json \
+            ${INPUT_PERIOD:+--period "$INPUT_PERIOD"} \
+            | tee work/pipeline-summary.json
+          {
+            echo "## Pipeline summary"
+            echo '```json'
+            cat work/pipeline-summary.json
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # Fingerprints of the raw bytes survive; the bytes do not.
+      - name: Fingerprint raw granules (SHA-256)
+        if: always()
+        run: |
+          mkdir -p work
+          if [ -d "$RAW_DIR" ] && [ -n "$(find "$RAW_DIR" -type f -print -quit)" ]; then
+            find "$RAW_DIR" -type f -print0 | sort -z | \
+              xargs -0 python3 src/manifest.py fingerprint > work/raw.sha256
+            cat work/raw.sha256
+          else
+            echo "no raw files present to fingerprint"
+            : > work/raw.sha256
+          fi
+
+      # Raw data must not outlive the job, on success or failure, and must
+      # never reach an artifact or a commit.
+      - name: Delete raw granules
+        if: always()
+        run: rm -rf "$RAW_DIR"
+
+      - name: Build candidate manifest and run shrink / date guard
+        env:
+          INPUT_ALLOW_SHRINK: ${{ inputs.allow_shrink }}
+          INPUT_OVERRIDE_REASON: ${{ inputs.override_reason }}
+        run: |
+          python3 src/manifest.py build \
+            --root "$AGGREGATES_DIR" --out work/manifest.new.json
+          python3 src/manifest.py verify \
+            --root "$AGGREGATES_DIR" --manifest work/manifest.new.json --check-extra
+          if [ -f work/manifest.old.json ]; then
+            if [ "$INPUT_ALLOW_SHRINK" = "true" ]; then
+              python3 src/manifest.py guard \
+                --old work/manifest.old.json --new work/manifest.new.json \
+                --allow-shrink --reason "$INPUT_OVERRIDE_REASON"
+            else
+              python3 src/manifest.py guard \
+                --old work/manifest.old.json --new work/manifest.new.json
+            fi
+          fi
+
+      # Allowlist only: aggregates + candidate manifest + raw fingerprints.
+      # Never the work directory as a whole, never raw data, never logs.
+      - name: Upload aggregates for the publish job
+        uses: actions/upload-artifact@v4
+        with:
+          name: aggregates
+          # No wildcards: upload-artifact preserves the directory
+          # structure relative to the common ancestor (repo root), so
+          # the publish job finds data/processed/... and work/... .
+          path: |
+            data/processed
+            work/manifest.new.json
+            work/raw.sha256
+          if-no-files-found: error
+          retention-days: 30
+
+  publish:
+    name: Verify and commit aggregates
+    needs: ingest
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # No Earthdata token in this job, by design.
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Download aggregates artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: aggregates
+          path: work/artifact
+
+      # Re-verify offline in the job that writes: what gets committed must
+      # match the manifest that passed the guard, byte for byte.
+      - name: Install aggregates and re-verify against manifest
+        run: |
+          mkdir -p "$AGGREGATES_DIR" "$(dirname "$MANIFEST_PATH")"
+          cp -R work/artifact/data/processed/. "$AGGREGATES_DIR"/
+          cp work/artifact/work/manifest.new.json work/manifest.new.json
+          python3 src/manifest.py verify \
+            --root "$AGGREGATES_DIR" --manifest work/manifest.new.json --check-extra
+          # Keep the committed manifest (and its generated_at) when the new
+          # one is semantically identical, so no-change runs stay no-ops.
+          python3 - <<'PY'
+          import json, os, shutil
+          new = json.load(open("work/manifest.new.json"))
+          path = os.environ["MANIFEST_PATH"]
+          if os.path.exists(path):
+              old = json.load(open(path))
+              strip = lambda d: {k: v for k, v in d.items() if k != "generated_at"}
+              if strip(old) == strip(new):
+                  print("manifest unchanged apart from generated_at; keeping committed copy")
+                  raise SystemExit(0)
+          shutil.copyfile("work/manifest.new.json", path)
+          print(f"manifest updated; latest_period={new.get('latest_period')}")
+          PY
+
+      - name: Commit aggregates only (never raw)
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- "$AGGREGATES_DIR" "$MANIFEST_PATH"
+          if git diff --cached --quiet; then
+            echo "no changes: newest complete month already ingested; nothing to commit"
+            echo "## Monthly refresh: no new data" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          # Hard stop if anything raw or oversized slipped into the index.
+          if git diff --cached --name-only | grep -Eiq '\.(h5|he5|hdf|hdf5|tif|tiff|nc|zip|tgz|tar|gz)$|^work/|^data/raw/'; then
+            echo "::error::raw or work files staged; refusing to commit"
+            git diff --cached --name-only
+            exit 1
+          fi
+          LATEST="$(python3 -c "import json;print(json.load(open('$MANIFEST_PATH')).get('latest_period') or 'unknown')")"
+          git commit -m "data: monthly night-lighting refresh (latest $LATEST)"
+          git push
+          echo "## Monthly refresh committed (latest $LATEST)" >> "$GITHUB_STEP_SUMMARY"
+
+  alert:
+    name: Open or update failure issue
+    needs: [discover, ingest, publish]
+    if: failure()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      issues: write
+    steps:
+      - name: Create or comment on the automation failure issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          TITLE="[automation] monthly-refresh failed"
+          BODY="The monthly night-lighting refresh failed. Run: $RUN_URL
+
+          Common causes: expired Earthdata token (60-day lifetime), CMR or
+          LAADS outage, HDX boundary fetch/matching failure, a partial or
+          reissued month, or the shrink / date-regression guard doing its
+          job. Follow docs/runbook.md; do not bypass the guard without a
+          recorded reason. No data was committed by the failed run."
+          EXISTING="$(gh issue list --repo "$GITHUB_REPOSITORY" --state open \
+            --search "in:title $TITLE" --json number --jq '.[0].number // empty')"
+          if [ -n "$EXISTING" ]; then
+            gh issue comment "$EXISTING" --repo "$GITHUB_REPOSITORY" --body "$BODY"
+          else
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$TITLE" --body "$BODY"
+          fi

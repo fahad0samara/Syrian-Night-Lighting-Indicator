@@ -1,0 +1,185 @@
+# Syrian Night Lighting Indicator
+# القاعدة: الخام يُعالج ويُحذف، والأسرار لا تدخل git أبداً.
+# المسموح: الكود، الوثائق، المجمّعات الصغيرة (CSV/JSON)، سجلّ الابتلاع وبصمات SHA-256.
+# أي استثناء لملف يطابق نمطاً أدناه يحتاج مراجعة صريحة (انظر docs/security.md).
+
+# ---------------------------------------------------------------------------
+# الأسرار وبيانات الاعتماد
+# ---------------------------------------------------------------------------
+.env
+.env.*
+!.env.example
+!.env.sample
+*.env
+!.env.example
+.netrc
+_netrc
+.npmrc
+.pypirc
+.earthaccess/
+.edl/
+cookies.txt
+*.cookies
+*cookies*.txt
+credentials
+credentials.*
+*-credentials.json
+service-account*.json
+secrets.json
+secrets.yaml
+secrets.yml
+secrets.toml
+*.secret
+*.pem
+*.key
+*.p12
+*.pfx
+*.keystore
+*.jks
+id_rsa
+id_rsa.*
+id_ed25519
+id_ed25519.*
+.aws/
+.gcloud/
+.azure/
+.kube/
+
+# ---------------------------------------------------------------------------
+# البيانات الخام والوسيطة — لا تُرفع أبداً
+# بلاطات Black Marble (VNP46A*/VJ146A*) وشبكيات شاهدة وأرشيفات تنزيل
+# ---------------------------------------------------------------------------
+data/raw/*
+!data/raw/.gitkeep
+data/interim/*
+!data/interim/.gitkeep
+data/tmp/*
+!data/tmp/.gitkeep
+/raw/
+/tmp/
+/temp/
+/cache/
+.cache/
+/downloads/
+/artifacts/
+
+# شبكيات وملفات علمية خام/وسيطة
+*.h5
+*.he5
+*.hdf
+*.hdf4
+*.hdf5
+*.tif
+*.tiff
+*.nc
+*.nc4
+*.grb
+*.grb2
+*.img
+*.bil
+*.vrt
+*.parquet
+*.feather
+*.arrow
+*.npy
+*.npz
+*.pkl
+*.pickle
+*.joblib
+
+# أسماء بلاطات VIIRS حتى بلا امتداد معروف
+VNP46*
+VJ146*
+VJ246*
+*h21v05*
+*h22v05*
+
+# أرشيفات قادمة من مصادر البيانات
+*.zip
+*.tar
+*.tgz
+*.tar.gz
+*.gz
+*.bz2
+*.xz
+*.7z
+*.rar
+# استثناء وحيد: مجمّعات نهائية مضغوطة في مجلد المعالجة، بعد مراجعة الحجم
+!data/processed/*.csv.gz
+!data/processed/**/*.csv.gz
+
+# تنزيلات جزئية وملفات مؤقتة
+*.part
+*.partial
+*.crdownload
+*.download
+*.tmp
+*.temp
+*.swp
+*.swo
+*~
+
+# ---------------------------------------------------------------------------
+# البيئات الافتراضية والاعتماديات
+# ---------------------------------------------------------------------------
+.venv/
+venv/
+env/
+ENV/
+.conda/
+.tox/
+.nox/
+__pypackages__/
+node_modules/
+.next/
+.vite/
+out/
+dist/
+build/
+*.egg-info/
+.eggs/
+
+# ---------------------------------------------------------------------------
+# بايثون وأدوات التحليل
+# ---------------------------------------------------------------------------
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+htmlcov/
+.coverage
+.coverage.*
+coverage.xml
+.pyre/
+.dmypy.json
+
+# ---------------------------------------------------------------------------
+# السجلّات ومخرجات التصحيح — قد تحمل ترويسات أو روابط موقعة
+# ---------------------------------------------------------------------------
+*.log
+logs/
+*.trace
+*.dump
+core
+core.*
+
+# ---------------------------------------------------------------------------
+# نظام التشغيل والمحررات
+# ---------------------------------------------------------------------------
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+.idea/
+.vscode/
+*.sublime-workspace
+.project
+.settings/
+.classpath
