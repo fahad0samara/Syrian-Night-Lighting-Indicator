@@ -1271,9 +1271,23 @@ def parse_boundary_archive(data: bytes, what: str) -> tuple[list[BoundaryFeature
                 "refusing to expand it"
             )
 
+    def admin_level(name: str) -> Optional[int]:
+        """Admin level named in a member filename, if any.
+
+        COD-AB naming is not stable across HDX resources: the same
+        ADM1 layer appears as ``syr_admbnda_adm1_uncs`` in the
+        shapefile zip and as ``syr_admin1.geojson`` in the GeoJSON
+        zip (next to ``syr_admin0/2/3.geojson``). A plain ``"adm1"``
+        substring test misses the ``admin1`` spelling, so match the
+        level token itself: adm/admin, optional separator, digit.
+        """
+        stem = Path(name).name.lower()
+        match = re.search(r"adm(?:in)?[_-]?([0-4])(?![0-9])", stem)
+        return int(match.group(1)) if match else None
+
     def pick(suffix: str) -> Optional[str]:
         candidates = [n for n in names if n.lower().endswith(suffix)]
-        adm1 = [n for n in candidates if "adm1" in Path(n).name.lower()]
+        adm1 = [n for n in candidates if admin_level(n) == 1]
         if len(adm1) > 1:
             # COD-AB archives can also carry ADM1 boundary *lines* or
             # label points next to the polygons (admbndl/admbndp). The
@@ -1284,7 +1298,7 @@ def parse_boundary_archive(data: bytes, what: str) -> tuple[list[BoundaryFeature
                 if "bnda" in Path(n).name.lower()
                 or not any(
                     marker in Path(n).name.lower()
-                    for marker in ("bndl", "bndp", "line", "point")
+                    for marker in ("bndl", "bndp", "line", "point", "label")
                 )
             ]
             if len(areas) == 1:
@@ -1295,7 +1309,11 @@ def parse_boundary_archive(data: bytes, what: str) -> tuple[list[BoundaryFeature
             )
         if len(adm1) == 1:
             return adm1[0]
-        if len(candidates) == 1:
+        # No ADM1-named member: a lone candidate is taken as-is (the
+        # exact-14 match downstream is the guard), but several
+        # candidates with no ADM1 among them -- e.g. only
+        # admin0/admin2 layers -- must not be guessed at.
+        if len(candidates) == 1 and admin_level(candidates[0]) is None:
             return candidates[0]
         return None
 

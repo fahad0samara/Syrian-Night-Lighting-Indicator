@@ -570,6 +570,56 @@ class ShapefileAndHdxTest(unittest.TestCase):
         self.assertEqual(len(matched), 14)
         self.assertEqual(matched[0].source_name_ar, "دمشق")
 
+    def test_geojson_zip_admin1_spelling_picked(self):
+        # Real HDX GeoJSON archive naming: syr_admin0/1/2/3.geojson.
+        # "adm1" is not a substring of "admin1", so the ADM1 member
+        # must be recognised by its level token, not that substring.
+        refs = self.refs
+        buffer = io.BytesIO()
+        with zipfile.ZipFile(buffer, "w") as archive:
+            for level, count in ((0, 1), (2, 3), (3, 2)):
+                doc = synthetic_geojson(
+                    lambda i: {"adm1_pcode": f"SY{i + 1:02d}"}
+                )
+                doc["features"] = doc["features"][:count]
+                archive.writestr(
+                    f"syr_admin{level}.geojson", json.dumps(doc)
+                )
+            archive.writestr(
+                "syr_admin1.geojson",
+                json.dumps(
+                    synthetic_geojson(
+                        lambda i: {
+                            "adm1_pcode": refs[i].pcode_legacy,
+                            "adm1_name": refs[i].name_en,
+                            "adm1_name1": refs[i].name_ar,
+                        }
+                    )
+                ),
+            )
+        features, parsed_as = pl.parse_boundary_archive(
+            buffer.getvalue(), "syr_adm_unocha.zip"
+        )
+        self.assertEqual(parsed_as, "geojson:syr_admin1.geojson")
+        matched = pl.match_governorates(features, refs)
+        self.assertEqual(len(matched), 14)
+
+    def test_archive_without_admin1_member_fails(self):
+        buffer = io.BytesIO()
+        with zipfile.ZipFile(buffer, "w") as archive:
+            for level in (0, 2):
+                archive.writestr(
+                    f"syr_admin{level}.geojson",
+                    json.dumps(
+                        synthetic_geojson(
+                            lambda i: {"adm1_pcode": f"SY{i + 1:02d}"}
+                        )
+                    ),
+                )
+        with self.assertRaises(pl.PipelineError) as ctx:
+            pl.parse_boundary_archive(buffer.getvalue(), "hdx.zip")
+        self.assertIn("no ADM1", str(ctx.exception))
+
     def test_hdx_fetch_picks_newest_usable_resource(self):
         zip_bytes = synthetic_shapefile_zip(self.refs)
         package = {
