@@ -18,13 +18,17 @@ core maths stays testable on tiny matrices without either package.
 
 Important data caveats
 ----------------------
-* Layer names, QA values, and Collection-1 scale/fill values below come
-  from the Black Marble User Guide (v1.2, Sep 2022) and the LAADS DAAC
-  VNP46A3 product page.  Collection 2 changed DNB radiance storage from
-  unsigned integers to floating point, so scale factor / fill value MUST
-  be read from the attributes of the first real file and never assumed.
-  This module therefore prefers file attributes and only falls back to
-  documented defaults while recording a warning.
+* Layer names, QA values, and scale/fill values below come from the
+  Black Marble User Guides (Collection 1 v1.2, Sep 2022, Appendix C;
+  Collection 2.0, Oct 2024, Appendix C) and the LAADS DAAC product
+  pages.  Collection 2 changed DNB radiance storage from unsigned
+  integers (scale 0.1, fill 65535) to float32 (scale 1, offset 0,
+  fill -999.9).  The first real granule carries no ``scale_factor``
+  attribute, so this module prefers file attributes and otherwise
+  applies the *documented* default for the layer kind + dtype,
+  recording an explicit warning naming the guide -- never a silent
+  assumption.  Unknown layer/dtype combinations still warn as
+  "assuming" and stay blocked by the pipeline first-file gate.
 * ``SYRIA_BBOX`` is a rounded operational bounding box for clipping, not
   a country boundary.  Statistics over the bbox include non-Syrian pixels
   until a polygon mask is applied by a later stage.
@@ -489,6 +493,51 @@ def metadata_from_attrs(
     )
 
 
+def _documented_defaults(
+    name: str, dtype: Optional[str]
+) -> Optional[tuple[float, float, float, str]]:
+    """Documented (scale, offset, fill, citation) for a layer + dtype.
+
+    Sources: Black Marble User Guide Collection 2.0 (Oct 2024)
+    Appendix C -- radiance/Std float32, _FillValue=-999.9, scale=1,
+    offset=0; _Num ushort fill 65535 scale 1; _Quality/DNB_Platform/
+    Land_Water_Mask ubyte fill 255 scale 1.  Collection 1 (v1.2,
+    Sep 2022, Appendix C) -- radiance/Std/Num stored as short with
+    _FillValue=-1 (the signed view of 65535) and radiance scale 0.1;
+    Quality/Platform/Mask byte fill 255.  Returns None when the
+    layer/dtype pair is not documented, so callers must not guess.
+    """
+    if not dtype:
+        return None
+    d = dtype.lower()
+    is_float = "float" in d or d.startswith("f")
+    is_signed = d.startswith("int") or d in ("short", "byte", "long")
+    is_unsigned = d.startswith("uint") or d in ("ushort", "ubyte")
+    c2 = "Black Marble User Guide Collection 2.0 (Oct 2024), Appendix C"
+    c1 = "Black Marble User Guide v1.2 (Sep 2022), Appendix C"
+    if name in RADIANCE_LAYERS or name.endswith("_Std"):
+        if is_float:
+            return (1.0, 0.0, -999.9, c2)
+        if is_unsigned:
+            return (0.1, 0.0, 65535.0, c1)
+        if is_signed:
+            return (0.1, 0.0, -1.0, c1)
+        return None
+    if name.endswith("_Num"):
+        if is_unsigned:
+            return (1.0, 0.0, 65535.0, c2)
+        if is_signed:
+            return (1.0, 0.0, -1.0, c1)
+        return None
+    if name.endswith("_Quality") or name in ("DNB_Platform", "Land_Water_Mask"):
+        if is_unsigned:
+            return (1.0, 0.0, 255.0, c2)
+        if is_signed:
+            return (1.0, 0.0, -1.0, c1)
+        return None
+    return None
+
+
 def _layer_metadata(
     name: str,
     attrs: Mapping[str, Any],
@@ -497,31 +546,47 @@ def _layer_metadata(
     dtype: Optional[str] = None,
     shape: Optional[tuple[int, ...]] = None,
 ) -> LayerMetadata:
-    """Layer metadata with attribute-first scale/offset/fill resolution.
+    """Layer metadata: file attributes first, documented defaults second.
 
-    Fallbacks (with warnings) reflect Collection 1 documentation:
-    radiance/Std stored as uint16 x0.1 with fill 65535; Quality/Platform/
-    Mask as uint8 with fill 255; Num as uint16 fill 65535.  Collection 2
-    radiance is floating point (scale 1, NaN fill expected), so a float
-    dtype falls back to scale 1.0 / NaN.  Verify on the first real file.
+    A missing attribute is never filled silently: when the layer kind
+    and dtype match the official guide, the documented default is
+    applied with a warning citing it (the first real Collection-2
+    granule has no ``scale_factor`` attribute; its float radiance is
+    documented scale 1 / offset 0 / fill -999.9).  Undocumented
+    combinations warn as "assuming" so the pipeline gate blocks them.
     """
     clean = _normalize_attrs(attrs)
     warnings: list[str] = []
-    is_float_dtype = bool(dtype) and ("float" in dtype or dtype.startswith("f"))
-    is_radiance_like = name in RADIANCE_LAYERS or name.endswith("_Std")
+    documented = _documented_defaults(name, dtype)
 
     scale = _as_float(clean.get("scale_factor"))
     if scale is None:
-        scale = 1.0 if (is_float_dtype or not is_radiance_like) else 0.1
-        warnings.append(
-            f"{name}: no scale_factor attribute; assuming {scale} "
-            "(verify against first real file)"
-        )
+        if documented is not None:
+            scale = documented[0]
+            warnings.append(
+                f"{name}: no scale_factor attribute in file; using "
+                f"documented default {scale} for dtype {dtype} "
+                f"({documented[3]})"
+            )
+        else:
+            is_float_dtype = bool(dtype) and ("float" in dtype or dtype.startswith("f"))
+            is_radiance_like = name in RADIANCE_LAYERS or name.endswith("_Std")
+            scale = 1.0 if (is_float_dtype or not is_radiance_like) else 0.1
+            warnings.append(
+                f"{name}: no scale_factor attribute; assuming {scale} "
+                "(undocumented layer/dtype; verify against real file)"
+            )
 
     offset = _as_float(clean.get("offset", clean.get("add_offset")))
     if offset is None:
-        offset = 0.0
-        warnings.append(f"{name}: no offset/add_offset attribute; assuming 0.0")
+        offset = documented[1] if documented is not None else 0.0
+        if documented is not None:
+            warnings.append(
+                f"{name}: no offset/add_offset attribute in file; using "
+                f"documented default {offset} ({documented[3]})"
+            )
+        else:
+            warnings.append(f"{name}: no offset/add_offset attribute; assuming 0.0")
 
     fill_raw = clean.get("_FillValue", clean.get("FillValue"))
     fill = _as_float(fill_raw)
@@ -531,16 +596,25 @@ def _layer_metadata(
             "treating fill as unknown (verify against first real file)"
         )
     if fill_raw is None:
-        if is_float_dtype:
-            fill = float("nan")
-        elif name.endswith(("_Quality",)) or name in ("DNB_Platform", "Land_Water_Mask"):
-            fill = 255.0
+        if documented is not None:
+            fill = documented[2]
+            warnings.append(
+                f"{name}: no _FillValue attribute in file; using "
+                f"documented default {fill} for dtype {dtype} "
+                f"({documented[3]})"
+            )
         else:
-            fill = 65535.0
-        warnings.append(
-            f"{name}: no _FillValue attribute; assuming {fill} "
-            "(verify against first real file)"
-        )
+            is_float_dtype = bool(dtype) and ("float" in dtype or dtype.startswith("f"))
+            if is_float_dtype:
+                fill = float("nan")
+            elif name.endswith(("_Quality",)) or name in ("DNB_Platform", "Land_Water_Mask"):
+                fill = 255.0
+            else:
+                fill = 65535.0
+            warnings.append(
+                f"{name}: no _FillValue attribute; assuming {fill} "
+                "(undocumented layer/dtype; verify against real file)"
+            )
 
     units = clean.get("units")
     long_name = clean.get("long_name")

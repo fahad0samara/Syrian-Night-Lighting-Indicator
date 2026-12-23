@@ -330,27 +330,68 @@ class Hdf5ReaderTest(unittest.TestCase):
                 bm.read_hdf5_tile(self.NAME, layer="AllAngle_Composite_Snow_Free")
 
     def test_float_dtype_fallback_scale_and_fill(self):
+        # First real Collection-2 granule: no scale_factor attribute.
+        # Documented default (User Guide C2.0 App. C): float radiance
+        # scale 1, offset 0, fill -999.9 -- applied with explicit
+        # warning, never silently, and -999.9 must become missing.
         datasets = {
             self.PREFIX + "NearNadir_Composite_Snow_Free": _FakeDataset(
-                [[1.5, float("nan")]], {}, dtype="float32"
+                [[1.5, -999.9, float("nan")]], {}, dtype="float32"
             ),
             self.PREFIX + "NearNadir_Composite_Snow_Free_Quality": _FakeDataset(
-                [[0, 0]], {}, dtype="uint8"
+                [[0, 0, 0]], {}, dtype="uint8"
             ),
         }
         fake = _fake_h5py(datasets, self.ATTRS)
         with mock.patch.dict(sys.modules, {"h5py": fake}):
             result = bm.read_hdf5_tile(self.NAME)
         self.assertEqual(result.grid.data[0][0], 1.5)
-        self.assertIsNone(result.grid.data[0][1])
+        self.assertIsNone(result.grid.data[0][1])  # documented fill -999.9
+        self.assertIsNone(result.grid.data[0][2])  # NaN still missing
         self.assertEqual(result.layer_metadata.scale_factor, 1.0)
-        self.assertTrue(math.isnan(result.layer_metadata.fill_value))
-        self.assertTrue(result.layer_metadata.warnings)  # fallbacks are flagged
+        self.assertEqual(result.layer_metadata.fill_value, -999.9)
+        warnings = " ".join(result.layer_metadata.warnings)
+        self.assertIn("documented default", warnings)
+        self.assertIn("Collection 2.0", warnings)
+        self.assertNotIn("assuming", warnings)
 
     @unittest.skipIf(bm.available_backends()["h5py"], "h5py installed")
     def test_missing_h5py_error_is_clear(self):
         with self.assertRaises(ImportError):
             bm.read_hdf5_metadata(self.NAME)
+
+
+class DocumentedDefaultsTest(unittest.TestCase):
+    """Missing attributes resolve only via official-guide defaults."""
+
+    def test_collection1_integer_radiance(self):
+        meta = bm._layer_metadata(bm.DEFAULT_LAYER, {}, dtype="uint16")
+        self.assertEqual((meta.scale_factor, meta.fill_value), (0.1, 65535.0))
+        signed = bm._layer_metadata(bm.DEFAULT_LAYER, {}, dtype="int16")
+        self.assertEqual((signed.scale_factor, signed.fill_value), (0.1, -1.0))
+
+    def test_num_and_quality_defaults(self):
+        num = bm._layer_metadata(bm.DEFAULT_LAYER + "_Num", {}, dtype="uint16")
+        self.assertEqual((num.scale_factor, num.fill_value), (1.0, 65535.0))
+        qa = bm._layer_metadata(bm.DEFAULT_LAYER + "_Quality", {}, dtype="uint8")
+        self.assertEqual((qa.scale_factor, qa.fill_value), (1.0, 255.0))
+
+    def test_undocumented_combination_still_assuming(self):
+        meta = bm._layer_metadata("lat", {}, dtype="float32")
+        self.assertTrue(any("assuming" in w for w in meta.warnings))
+        no_dtype = bm._layer_metadata(bm.DEFAULT_LAYER, {}, dtype=None)
+        self.assertTrue(any("assuming" in w for w in no_dtype.warnings))
+
+    def test_file_attributes_win_over_documented(self):
+        meta = bm._layer_metadata(
+            bm.DEFAULT_LAYER,
+            {"scale_factor": 0.5, "offset": 1.0, "_FillValue": -1.0},
+            dtype="float32",
+        )
+        self.assertEqual(
+            (meta.scale_factor, meta.offset, meta.fill_value), (0.5, 1.0, -1.0)
+        )
+        self.assertEqual(meta.warnings, ())
 
 
 class RasterioReaderTest(unittest.TestCase):
