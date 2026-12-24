@@ -116,9 +116,8 @@
 يعتمد هذا المؤشر على بيانات إضاءة ليلية شهرية من منتج NASA Black Marble
 **VJ146A3 v2** (NOAA-20/JPSS1)، التي حُصل عليها من NASA Level 1 and
 Atmosphere Archive and Distribution System Distributed Active Archive Center
-(LAADS DAAC) عبر NASA Earthdata. بيانات LAADS DAAC متاحة للمشاركة المفتوحة
-دون قيود على الاستخدام اللاحق أو إعادة التوزيع، مع طلب الإقرار والاقتباس
-(acknowledgment and citation). التجميع على مستوى المحافظة والحسابات
+(LAADS DAAC) عبر NASA Earthdata. تُستخدم بيانات LAADS DAAC وفق شروط
+NASA/LAADS مع الإقرار والاقتباس (acknowledgment and citation). التجميع على مستوى المحافظة والحسابات
 والتفسيرات المعروضة هنا من عمل المشروع وليست منتجاً من NASA، ولا تعني
 نسبة المصدر أن NASA تؤيد هذا المؤشر أو نتائجه.
 
@@ -133,7 +132,10 @@ https://doi.org/10.5067/VIIRS/VNP46A3.002 — الاقتباس دائماً لل
 والإصدار اللذين دخلا الحساب فعلاً، لا لمنتج مشابه. يرافق هذا الإسناد
 مخرجات البيانات الوصفية التي يولّدها `src/pipeline.py`
 (`attribution` في latest.json وcities.json وgovernorates.geojson،
-وعمودا `source_doi`/`source_citation` في series.csv).
+وعمودا `source_doi`/`source_citation` في series.csv)، ويرافق حقل
+`derived_data_license` كل مخرج منشور (المجمّعات الشهرية وprovenance
+وmanifest وملفات site/data وعموداً في ملفات CSV) — ويتحقق
+`src/validate_outputs.py` من وجوده في مخرجات الموقع ويرفض غيابه.
 
 مصادر أخرى مستخدمة فعلاً وتسافر نسبتها مع المخرجات: حدود المحافظات
 OCHA COD-AB عبر HDX (انظر [`docs/boundaries.md`](docs/boundaries.md))،

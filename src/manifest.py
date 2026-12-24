@@ -21,6 +21,7 @@ Manifest schema (version 1)::
     {
       "schema_version": 1,
       "dataset": "syrian-night-lighting-indicator",
+      "derived_data_license": "Project aggregates/documentation: CC BY 4.0 ...",
       "generated_at": "2026-12-23T00:00:00+00:00",
       "file_count": 2,
       "total_bytes": 12345,
@@ -69,6 +70,17 @@ DATASET = "syrian-night-lighting-indicator"
 # Duplicated from src/pipeline.py on purpose (standalone module).
 MAIN_LAYER = "AllAngle_Composite_Snow_Free"
 SENSITIVITY_LAYER = "NearNadir_Composite_Snow_Free"
+# Must match src/pipeline.py DERIVED_DATA_LICENSE verbatim (standalone
+# module, duplicated on purpose like the layer names above). The
+# manifest is a published output, so the derived-data licence travels
+# in it too, not only in latest.json.
+DERIVED_DATA_LICENSE = (
+    "Project aggregates/documentation: CC BY 4.0 (see "
+    "LICENSE-DATA.md), covering only the project's own contribution; "
+    "source data (NASA Black Marble with DOI in attribution, OGIM, "
+    "OCHA) remains under its providers' terms and must be "
+    "attributed alongside the project."
+)
 
 
 def series_role_for_path(rel_path: str) -> tuple[Optional[str], str]:
@@ -318,6 +330,7 @@ def build_manifest(
     manifest = {
         "schema_version": SCHEMA_VERSION,
         "dataset": dataset,
+        "derived_data_license": DERIVED_DATA_LICENSE,
         "generated_at": generated_at
         or datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "file_count": len(files),
@@ -355,6 +368,15 @@ def _validate_manifest(manifest: object) -> dict:
         raise ManifestError(
             f"unsupported schema_version: {manifest.get('schema_version')!r} "
             f"(expected {SCHEMA_VERSION})"
+        )
+    # Fail closed: a published manifest without the derived-data
+    # licence (or with a different/truncated one) is rejected, so the
+    # licence cannot silently stop travelling with the aggregates.
+    if manifest.get("derived_data_license") != DERIVED_DATA_LICENSE:
+        raise ManifestError(
+            "manifest derived_data_license is missing or does not match "
+            "the project licence statement (LICENSE-DATA.md); rebuild "
+            "the manifest so the licence travels with the aggregates"
         )
     files = manifest.get("files")
     if not isinstance(files, list):

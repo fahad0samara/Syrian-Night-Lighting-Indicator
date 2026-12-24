@@ -5,6 +5,7 @@
   "product": "VJ146A3",
   "layer": "NearNadir_Composite_Snow_Free",
   "generated_at": "2026-12-23T16:37:46Z",
+  "derived_data_license": "Project aggregates/documentation: CC BY 4.0 (see LICENSE-DATA.md), covering only the project's own contribution; source data (NASA Black Marble with DOI in attribution, OGIM, OCHA) remains under its providers' terms and must be attributed alongside the project.",
   "input_fingerprint": {
     "period": "2026-10",
     "product": "VJ146A3",
@@ -43,18 +44,18 @@
   "files": [
     {
       "path": "monthly/2026-10_VJ146A3_NearNadir_Composite_Snow_Free_governorates.csv",
-      "sha256": "33668c320908d6c0c5bb60d869b5c59ebbd3da3a6f6e9cd2a02bb90824941b32",
-      "size_bytes": 9387
+      "sha256": "4d29f27cd64c5ce78b36163d1a34383dca2e40e2c5d02c8d75a3609f54512e10",
+      "size_bytes": 13368
     },
     {
       "path": "monthly/2026-10_VJ146A3_NearNadir_Composite_Snow_Free_governorates.json",
-      "sha256": "6ea5cb49569a68d410c9b5dac8d4676106cbe36bdd3e2e9c3f3463bbe8380955",
-      "size_bytes": 33870
+      "sha256": "a3ed42db9ede29e26e3177ad9f1c4c0726fed24714934ca1fe829acafd5ec1f1",
+      "size_bytes": 34161
     },
     {
       "path": "monthly/2026-10_VJ146A3_NearNadir_Composite_Snow_Free_provenance.json",
-      "sha256": "bb663bde7ca3279c700a6e3aa89a5efdc1067827759f353eb308154996bd8f40",
-      "size_bytes": 14657
+      "sha256": "5b919b4cfa473eb15d617d25a0e8ba5bb0bb7eb28abbb1d2764e4556c5f2ca39",
+      "size_bytes": 14948
     }
   ],
   "raw_granules": [

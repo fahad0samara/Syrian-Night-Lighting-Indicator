@@ -6,6 +6,7 @@
   "platform": "NOAA-20 (JPSS-1)",
   "layer": "NearNadir_Composite_Snow_Free",
   "generated_at": "2026-12-23T16:37:46Z",
+  "derived_data_license": "Project aggregates/documentation: CC BY 4.0 (see LICENSE-DATA.md), covering only the project's own contribution; source data (NASA Black Marble with DOI in attribution, OGIM, OCHA) remains under its providers' terms and must be attributed alongside the project.",
   "pipeline_version": "0.1.0",
   "pipeline_code_sha256": "703d4629336cb8931e490a759d5ea5a94d1b88f50b4111d2763267e75efe0728",
   "input_fingerprint": {

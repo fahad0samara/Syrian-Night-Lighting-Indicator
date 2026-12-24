@@ -199,8 +199,8 @@ BOUNDARY_ATTRIBUTION = (
 )
 
 # NASA Black Marble acknowledgement + citation (LAADS DAAC requests both
-# when its data or derived results are published; the data are openly
-# shared without restriction on subsequent use or redistribution).
+# when its data or derived results are published; the data are used
+# subject to NASA/LAADS terms, with acknowledgement and citation).
 # Citations/DOIs verified 2026-12-23 against the LAADS DAAC product page
 # for VJ146A3 (ladsweb.modaps.eosdis.nasa.gov) and the Earthdata catalog
 # record for VNP46A3. Cite the product/version actually ingested; an
@@ -253,8 +253,8 @@ def nasa_attribution(product: str) -> dict[str, Any]:
             "version 2.0, obtained from the NASA Level 1 and Atmosphere "
             "Archive and Distribution System Distributed Active Archive "
             "Center (LAADS DAAC) via NASA Earthdata. LAADS DAAC data are "
-            "openly shared without restriction on subsequent use or "
-            "redistribution; acknowledgement and citation are requested. "
+            "used subject to NASA/LAADS terms, with acknowledgement "
+            "and citation. "
             "Governorate aggregation, indicator calculations and "
             "interpretation are by this project and are not NASA "
             "products. Acknowledgement does not imply NASA endorsement."
@@ -265,7 +265,7 @@ def nasa_attribution(product: str) -> dict[str, Any]:
         "doi": entry.get("doi"),
         "citation": entry.get("citation"),
         "terms": (
-            "Openly shared without restriction; acknowledgement and "
+            "Subject to NASA/LAADS terms; acknowledgement and "
             "citation requested"
         ),
     }
@@ -3199,7 +3199,9 @@ def write_site_data(
                                 "source_citation": _attr["citation"],
                                 "layer": doc["layer"],
                                 "layer_role": layer_role(doc["layer"]),
-                                **r})
+                                **r,
+                                "derived_data_license":
+                                    DERIVED_DATA_LICENSE})
     _atomic_write_text(site_dir / "series.csv", _csv_text(series_rows))
     features = []
     cities = []
@@ -3248,12 +3250,14 @@ def write_site_data(
         + nasa_attribution(str(product))["acknowledgement"] + " "
         + (nasa_attribution(str(product))["citation"] or ""),
         "source_attribution": nasa_attribution(str(product)),
+        "derived_data_license": DERIVED_DATA_LICENSE,
         "features": features}, ensure_ascii=False) + "\n")
     _atomic_write_text(site_dir / "cities.json", json.dumps({
         "generated_at": generated_at, "period": latest_period,
         "product": product, "layer": layer,
         "layer_role": layer_role(layer),
         "attribution": nasa_attribution(str(product)),
+        "derived_data_license": DERIVED_DATA_LICENSE,
         "note": "Governorate label points (largest-ring centroids) for "
         "map labelling; not city locations or city measurements.",
         "cities": cities}, ensure_ascii=False, indent=2) + "\n")
@@ -3650,6 +3654,7 @@ def run_monthly(
         "layer_role": layer_role(config.layer),
         "generated_at": generated_at,
         "attribution": nasa_attribution(config.product),
+        "derived_data_license": DERIVED_DATA_LICENSE,
         "pipeline_version": PIPELINE_VERSION,
         "pipeline_code_sha256": input_fingerprint["pipeline_code_sha256"],
         "input_fingerprint": input_fingerprint,
@@ -3702,12 +3707,15 @@ def run_monthly(
         "flare_masked": True,
         "flare_mask": flare_summary,
         "attribution": nasa_attribution(config.product),
+        "derived_data_license": DERIVED_DATA_LICENSE,
         **_headline_fields(period, rows),
         "method_summary": method["sol_definition"],
         "provenance_file": paths["provenance"].name,
         "rows": rows,
     }
-    _atomic_write_text(paths["csv"], _csv_text(rows))
+    _atomic_write_text(paths["csv"], _csv_text([
+        {**r, "derived_data_license": DERIVED_DATA_LICENSE} for r in rows
+    ]))
     _atomic_write_text(
         paths["json"],
         json.dumps(aggregates_doc, ensure_ascii=False, indent=2) + "\n",
@@ -3724,6 +3732,7 @@ def run_monthly(
         "layer": config.layer,
         "layer_role": layer_role(config.layer),
         "generated_at": generated_at,
+        "derived_data_license": DERIVED_DATA_LICENSE,
         "input_fingerprint": input_fingerprint,
         "files": [
             {

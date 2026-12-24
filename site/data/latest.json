@@ -1041,13 +1041,13 @@
     ]
   },
   "attribution": {
-    "acknowledgement": "Nighttime-light inputs are from NASA Black Marble VJ146A3 version 2.0, obtained from the NASA Level 1 and Atmosphere Archive and Distribution System Distributed Active Archive Center (LAADS DAAC) via NASA Earthdata. LAADS DAAC data are openly shared without restriction on subsequent use or redistribution; acknowledgement and citation are requested. Governorate aggregation, indicator calculations and interpretation are by this project and are not NASA products. Acknowledgement does not imply NASA endorsement.",
+    "acknowledgement": "Nighttime-light inputs are from NASA Black Marble VJ146A3 version 2.0, obtained from the NASA Level 1 and Atmosphere Archive and Distribution System Distributed Active Archive Center (LAADS DAAC) via NASA Earthdata. LAADS DAAC data are used subject to NASA/LAADS terms, with acknowledgement and citation. Governorate aggregation, indicator calculations and interpretation are by this project and are not NASA products. Acknowledgement does not imply NASA endorsement.",
     "product": "VJ146A3",
     "version": "2.0",
     "provider": "NASA Earthdata / LAADS DAAC",
     "doi": "10.5067/VIIRS/VJ146A3.002",
     "citation": "NASA VIIRS Land Science Investigator-led Processing System. (2025). VIIRS/JPSS1 Lunar BRDF-Adjusted Nighttime Lights Monthly L3 Global 15 arc second Linear Lat Lon Grid [Dataset]. NASA Level 1 and Atmosphere Archive and Distribution System Distributed Active Archive Center. https://doi.org/10.5067/VIIRS/VJ146A3.002",
-    "terms": "Openly shared without restriction; acknowledgement and citation requested"
+    "terms": "Subject to NASA/LAADS terms; acknowledgement and citation requested"
   },
   "month": "2026-11",
   "index": 67383.69552005452,

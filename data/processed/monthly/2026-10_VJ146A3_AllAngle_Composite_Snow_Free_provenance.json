@@ -7,6 +7,7 @@
   "layer": "AllAngle_Composite_Snow_Free",
   "layer_role": "main",
   "generated_at": "2026-12-23T19:50:39Z",
+  "derived_data_license": "Project aggregates/documentation: CC BY 4.0 (see LICENSE-DATA.md), covering only the project's own contribution; source data (NASA Black Marble with DOI in attribution, OGIM, OCHA) remains under its providers' terms and must be attributed alongside the project.",
   "pipeline_version": "0.1.0",
   "pipeline_code_sha256": "7ba61abefa264c9ba9d48f21c1b5258e50f4ef95173af31a6f2b713bffab1164",
   "input_fingerprint": {

@@ -133,8 +133,8 @@ function renderAttribution() {
     iso("NASA Black Marble " + (d.product || "")) + " الإصدار " + iso((attr && attr.version) || "2.0") +
     "، حُصل عليها من " + iso("NASA Level 1 and Atmosphere Archive and Distribution System " +
     "Distributed Active Archive Center (LAADS DAAC)") + " عبر " + iso("NASA Earthdata") +
-    ". بيانات " + iso("LAADS DAAC") + " متاحة للمشاركة المفتوحة دون قيود على الاستخدام " +
-    "اللاحق أو إعادة التوزيع، مع طلب الإقرار والاقتباس. التجميع على مستوى المحافظة " +
+    ". تُستخدم بيانات " + iso("LAADS DAAC") + " وفق شروط " + iso("NASA/LAADS") +
+    " مع الإقرار والاقتباس. التجميع على مستوى المحافظة " +
     "والحسابات والتفسيرات هنا من عمل المشروع وليست منتجًا من NASA، ولا تعني نسبة " +
     "المصدر أن NASA تؤيد هذا المؤشر أو نتائجه." +
     (citation ? "" : " اقتباس هذا المنتج غير مذكور في ملف البيانات، فلا يُخترع له معرّف.");

@@ -31,6 +31,13 @@ disagree with the row all fail. (2026-10/11 published index with
 headline_eligible=false and no label: that is the regression this
 rule exists to catch.)
 
+Derived-licence rule: every published site output carries
+``derived_data_license`` -- latest.json, governorates.geojson and
+cities.json as a top-level field, series.csv as a column on every
+row -- with the exact project licence statement. Absence (the old
+latest.json-only propagation) or a different/truncated statement
+fails, so the CC BY scope cannot detach from a downloaded file.
+
 Masked-zero rule: flare_masked_sol_observed == 0.0 with valid masked
 area > 0 is exact-zero radiance data and must carry
 flare_masked_sol_zero_valid=true; no valid masked area must be null,
@@ -47,6 +54,15 @@ PERIOD_RE = re.compile(r"\d{4}-(0[1-9]|1[0-2])")
 # not import the pipeline it is checking.
 MAIN_LAYER = "AllAngle_Composite_Snow_Free"
 SENSITIVITY_LAYER = "NearNadir_Composite_Snow_Free"
+# Must match src/pipeline.py DERIVED_DATA_LICENSE verbatim. Duplicated
+# on purpose, like the layer names: standalone contract check.
+DERIVED_DATA_LICENSE = (
+    "Project aggregates/documentation: CC BY 4.0 (see "
+    "LICENSE-DATA.md), covering only the project's own contribution; "
+    "source data (NASA Black Marble with DOI in attribution, OGIM, "
+    "OCHA) remains under its providers' terms and must be "
+    "attributed alongside the project."
+)
 
 def validate(site_dir: Path) -> list[str]:
     errors: list[str] = []
@@ -64,6 +80,23 @@ def validate(site_dir: Path) -> list[str]:
             series = list(csv.DictReader(fh))
     except Exception as exc:  # noqa: BLE001 - report as validation error
         return [f"unreadable output: {exc}"]
+    # --- derived-data licence on every published output ---
+    for name, doc in (("latest.json", latest),
+                      ("governorates.geojson", geo),
+                      ("cities.json", cities)):
+        if doc.get("derived_data_license") != DERIVED_DATA_LICENSE:
+            errors.append(
+                f"{name} derived_data_license is missing or does not "
+                "match the project licence statement (LICENSE-DATA.md); "
+                "the licence must travel with every published output, "
+                "not latest.json alone")
+    if series and any(
+            r.get("derived_data_license") != DERIVED_DATA_LICENSE
+            for r in series):
+        errors.append(
+            "series.csv derived_data_license column is missing or a "
+            "row carries a different licence statement; every series "
+            "row must carry the project licence (LICENSE-DATA.md)")
     period = latest.get("period")
     if not (isinstance(period, str) and PERIOD_RE.fullmatch(period)):
         errors.append(f"period must be YYYY-MM, got {period!r}")

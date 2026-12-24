@@ -1064,9 +1064,22 @@ class EndToEndTest(unittest.TestCase):
         self.assertTrue(
             all(r["layer_role"] == "main" for r in csv_rows))
 
+        # Derived-data licence travels with every monthly output, not
+        # latest.json alone (2026-12-24 licensing review).
+        self.assertEqual(doc["derived_data_license"],
+                         pl.DERIVED_DATA_LICENSE)
+        self.assertEqual(provenance["derived_data_license"],
+                         pl.DERIVED_DATA_LICENSE)
+        self.assertTrue(all(
+            r["derived_data_license"] == pl.DERIVED_DATA_LICENSE
+            for r in csv_rows))
+        self.assertNotIn("without restriction",
+                         json.dumps(doc["attribution"]))
         run_manifest = json.loads(
             run_manifest_path.read_text(encoding="utf-8")
         )
+        self.assertEqual(run_manifest["derived_data_license"],
+                         pl.DERIVED_DATA_LICENSE)
         by_path = {f["path"]: f for f in run_manifest["files"]}
         csv_rel = csv_path.relative_to(self.out_dir).as_posix()
         self.assertEqual(

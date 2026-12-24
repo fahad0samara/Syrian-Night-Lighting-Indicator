@@ -5,6 +5,7 @@
   "product": "VJ146A3",
   "layer": "NearNadir_Composite_Snow_Free",
   "generated_at": "2026-12-23T16:37:46Z",
+  "derived_data_license": "Project aggregates/documentation: CC BY 4.0 (see LICENSE-DATA.md), covering only the project's own contribution; source data (NASA Black Marble with DOI in attribution, OGIM, OCHA) remains under its providers' terms and must be attributed alongside the project.",
   "flare_masked": false,
   "month": "2026-10",
   "index": null,
