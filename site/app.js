@@ -184,8 +184,31 @@ function renderNational() {
     "المؤشر الكلي الوطني" + provisionalSuffix(nationalRow) +
     ' <bdi class="unit" dir="ltr">' + UNIT_TOTAL + "</bdi>";
   $("national-index").textContent = nationalTotal !== null
-    ? withUnit(nationalTotal, UNIT_TOTAL)
+    ? (nationalRow && nationalRow.headline_eligible === false
+        ? "مؤقت (غير عنواني): " : "") + withUnit(nationalTotal, UNIT_TOTAL)
     : withheld(n.status) + "؛ الحالة في ملف البيانات: " + statusOf(n.status).label;
+  const nationalRowData = nationalRow || {};
+  $("national-mean").textContent = num(n.index_mean, 3) !== null
+    ? withUnit(num(n.index_mean, 3), UNIT_MEAN) +
+      " — مقامه المساحة الصالحة بعد حجب الشعلة" +
+      (typeof nationalRowData.valid_area_km2 === "number"
+        ? " (" + Math.round(nationalRowData.valid_area_km2).toLocaleString("en-US") + " كم² من " +
+          Math.round(nationalRowData.total_area_post_mask_km2 || 0).toLocaleString("en-US") +
+          " كم² بعد الحجب، لا مساحة سوريا كاملة)" : "")
+    : withheld(n.status);
+  const sens = (d.flare_mask && d.flare_mask.sensitivity) || [];
+  const sensSols = sens.map((s) => s.national && s.national.sol)
+    .filter((v) => typeof v === "number");
+  $("national-sensitivity").textContent = sensSols.length
+    ? "المؤشر الكلي الوطني بين " +
+      Math.round(Math.min(...sensSols)).toLocaleString("en-US") + " و" +
+      Math.round(Math.max(...sensSols)).toLocaleString("en-US") +
+      " بحسب نصف قطر حجب الشعلة (" +
+      sens.map((s) => s.radius_km + " كم: " +
+        Math.round(s.national.sol).toLocaleString("en-US")).join("، ") +
+      ") — هذا مدى عدم يقين الحجب، والرقم المعروض عند " +
+      (radius != null ? radius + " كم" : "نصف القطر الأساسي")
+    : "غير مذكور في ملف البيانات";
   $("national-coverage").textContent = pct(n.coverage_share) + (masked
     ? " من المساحة المتبقية بعد استبعاد حجب الشعلة رُصدت ببكسلات صالحة (المقام بعد الحجب، لا مساحة سوريا كاملة)"
     : " من المساحة رُصدت ببكسلات صالحة");
@@ -331,12 +354,20 @@ function buildTable() {
   els.tableBody.textContent = "";
   state.data.governorates.forEach((g) => {
     const tr = document.createElement("tr");
+    const row = rowOf("governorate", g) || {};
     const cells = [
       g.name_ar,
       statusOf(g.status).label,
       pct(g.coverage_share),
-      withUnit(num(g.index_total, 0), UNIT_TOTAL) ?? withheld(g.status),
-      withUnit(num(g.index_mean, 3), UNIT_MEAN) ?? withheld(g.status)
+      (g.headline_eligible === false ? "مؤقت: " : "") +
+        (withUnit(num(g.index_total, 0), UNIT_TOTAL) ?? withheld(g.status)),
+      withUnit(num(g.index_mean, 3), UNIT_MEAN) ?? withheld(g.status),
+      typeof g.share_of_national_sol === "number"
+        ? pct(g.share_of_national_sol) : "غير مذكورة",
+      typeof row.median_radiance_valid === "number"
+        ? withUnit(num(row.median_radiance_valid, 3), UNIT_MEAN) : "غير مذكور",
+      typeof row.p95_radiance_valid === "number"
+        ? withUnit(num(row.p95_radiance_valid, 3), UNIT_MEAN) : "غير مذكور"
     ];
     cells.forEach((text, j) => {
       const td = document.createElement(j === 0 ? "th" : "td");
@@ -369,8 +400,16 @@ function render(announce) {
   els.factStatus.textContent = st.symbol + " " + st.label;
   els.factCoverage.textContent = pct(g.coverage_share) +
     (g.flare_masked === true ? " (من المساحة المتبقية بعد استبعاد قناع الشعلة)" : "");
-  els.factTotal.textContent = withUnit(num(g.index_total, 0), UNIT_TOTAL) ?? withheld(g.status);
-  els.factMean.textContent = withUnit(num(g.index_mean, 3), UNIT_MEAN) ?? withheld(g.status);
+  els.factTotal.textContent = (g.headline_eligible === false ? "مؤقت (غير عنواني): " : "") +
+    (withUnit(num(g.index_total, 0), UNIT_TOTAL) ?? withheld(g.status));
+  els.factMean.textContent = (withUnit(num(g.index_mean, 3), UNIT_MEAN) ?? withheld(g.status)) +
+    " — مقامه المساحة الصالحة بعد حجب الشعلة، لا مساحة المحافظة كاملة";
+  const grow = rowOf("governorate", g) || {};
+  $("fact-share-median-p95").textContent =
+    (typeof g.share_of_national_sol === "number" ? pct(g.share_of_national_sol) + " من الوطني" : "الحصة غير مذكورة") +
+    " · الوسيط " + (typeof grow.median_radiance_valid === "number" ? num(grow.median_radiance_valid, 3) : "غير مذكور") +
+    " · المئوي 95 " + (typeof grow.p95_radiance_valid === "number" ? num(grow.p95_radiance_valid, 3) : "غير مذكور") +
+    " (بوحدة متوسط الإشعاع؛ المتوسط وحده يخفي التباين)";
   $("fact-index-total-label").innerHTML =
     "مؤشر الإضاءة الكلي" + provisionalSuffix(rowOf("governorate", g)) +
     ' <bdi class="unit" dir="ltr">' + UNIT_TOTAL + "</bdi>";

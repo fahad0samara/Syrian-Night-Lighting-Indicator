@@ -814,23 +814,23 @@ class ZonalTest(unittest.TestCase):
         _national, row_a, row_b = rows
         area0 = pl.pixel_area_km2(radiance, 0)
         area1 = pl.pixel_area_km2(radiance, 1)
-        self.assertAlmostEqual(row_a["total_area_km2"], 2.5 * (area0 + area1))
+        self.assertAlmostEqual(row_a["total_area_post_mask_km2"], 2.5 * (area0 + area1))
         self.assertAlmostEqual(
             row_a["sol_observed"], 4.0 * area0 + 1.0 * area1
         )
         self.assertAlmostEqual(row_a["lit_area_km2_gt_1_observed"], 1.5 * area0)
         self.assertAlmostEqual(
-            row_a["qa1_poor_share"], area0 / row_a["total_area_km2"]
+            row_a["qa1_poor_share"], area0 / row_a["total_area_post_mask_km2"]
         )
         self.assertAlmostEqual(
             row_a["negative_radiance_share"],
-            0.5 * area1 / row_a["total_area_km2"],
+            0.5 * area1 / row_a["total_area_post_mask_km2"],
         )
         self.assertAlmostEqual(
             row_b["sol_observed"], 2.0 * area0 + 3.0 * area1
         )
         self.assertAlmostEqual(
-            row_b["qa2_gap_filled_share"], area0 / row_b["total_area_km2"]
+            row_b["qa2_gap_filled_share"], area0 / row_b["total_area_post_mask_km2"]
         )
         # Coverage ~50% for both: headline withheld, gap stays a gap.
         self.assertEqual(row_a["status"], "missing_coverage")
@@ -1168,6 +1168,10 @@ class EndToEndTest(unittest.TestCase):
             "--governorates", str(GOVERNORATES),
             "--flares", str(self.flares),
             "--boundaries-file", str(self.boundaries),
+            # Synthetic boundaries: pin their own hash explicitly
+            # (the CLI default pins the published COD-AB resource).
+            "--expected-boundary-sha256",
+            hashlib.sha256(self.boundaries.read_bytes()).hexdigest(),
             "--min-granule-bytes", "100",
             "--as-of", "2026-12-23",
             # Never let a test write synthetic aggregates into the
@@ -1744,7 +1748,7 @@ class FlareMaskTest(unittest.TestCase):
         area = pl.pixel_area_km2(radiance, 0)
         # Denominator is the retained cell only; SOL/mean exclude
         # the flare cell entirely (not zeroed into the mean).
-        self.assertAlmostEqual(national["total_area_km2"], area)
+        self.assertAlmostEqual(national["total_area_post_mask_km2"], area)
         self.assertAlmostEqual(national["valid_area_km2"], area)
         self.assertAlmostEqual(national["sol"], 2.0 * area)
         self.assertAlmostEqual(national["mean_radiance"], 2.0)
@@ -1765,8 +1769,8 @@ class FlareMaskTest(unittest.TestCase):
                          [1.4, 2.5, 5.0, 10.0])
         primary = next(e for e in sensitivity if e["is_primary"])
         self.assertAlmostEqual(
-            primary["national"]["total_area_km2"],
-            national["total_area_km2"])
+            primary["national"]["total_area_post_mask_km2"],
+            national["total_area_post_mask_km2"])
         self.assertAlmostEqual(
             primary["national"]["sol_observed"], national["sol_observed"])
         for entry in sensitivity:

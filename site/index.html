@@ -51,6 +51,8 @@
     <div class="panel">
       <dl class="detail-facts national-facts">
         <div><dt id="national-index-label">المؤشر الكلي الوطني <bdi class="unit" dir="ltr">nW·cm⁻²·sr⁻¹·km²</bdi></dt><dd id="national-index">…</dd></div>
+        <div><dt>متوسط الإشعاع الوطني <bdi class="unit" dir="ltr">nW·cm⁻²·sr⁻¹</bdi></dt><dd id="national-mean">…</dd></div>
+        <div><dt>مدى حساسية حجب الشعلة</dt><dd id="national-sensitivity">…</dd></div>
         <div><dt>التغطية الوطنية</dt><dd id="national-coverage">…</dd></div>
         <div><dt>شعلة الغاز</dt><dd id="national-flare">…</dd></div>
         <div><dt>المستبعد كشعلة غاز</dt><dd id="national-masked-shares">…</dd></div>
@@ -97,6 +99,7 @@
           <div><dt>تغطية المحافظة</dt><dd id="fact-coverage">…</dd></div>
           <div><dt id="fact-index-total-label">مؤشر الإضاءة الكلي <bdi class="unit" dir="ltr">nW·cm⁻²·sr⁻¹·km²</bdi></dt><dd id="fact-index-total">…</dd></div>
           <div><dt>متوسط الإشعاع <bdi class="unit" dir="ltr">nW·cm⁻²·sr⁻¹</bdi></dt><dd id="fact-index-mean">…</dd></div>
+          <div><dt>الحصة من الوطني والوسيط والمئوي 95</dt><dd id="fact-share-median-p95">…</dd></div>
           <div><dt>شعلة الغاز</dt><dd id="fact-flare">…</dd></div>
           <div><dt>المستبعد كشعلة غاز</dt><dd id="fact-flare-shares">…</dd></div>
           <div><dt>أهلية العنوان الرئيسي</dt><dd id="fact-headline">…</dd></div>
@@ -151,7 +154,7 @@
         <caption id="table-caption">جارٍ تحميل البيانات…</caption>
         <thead><tr>
           <th scope="col">المحافظة</th><th scope="col">الحالة</th><th scope="col">التغطية</th>
-          <th scope="col">المؤشر الكلي <bdi class="unit" dir="ltr">nW·cm⁻²·sr⁻¹·km²</bdi></th><th scope="col">متوسط الإشعاع <bdi class="unit" dir="ltr">nW·cm⁻²·sr⁻¹</bdi></th>
+          <th scope="col">المؤشر الكلي <bdi class="unit" dir="ltr">nW·cm⁻²·sr⁻¹·km²</bdi></th><th scope="col">متوسط الإشعاع <bdi class="unit" dir="ltr">nW·cm⁻²·sr⁻¹</bdi> (مقامه المساحة الصالحة بعد الحجب)</th><th scope="col">الحصة من الوطني</th><th scope="col">وسيط الإشعاع</th><th scope="col">المئوي 95 للإشعاع</th>
         </tr></thead>
         <tbody id="data-table-body"></tbody>
       </table>
@@ -205,7 +208,7 @@
       <ul class="method-list">
         <li id="method-source"><strong>المصدر المستخدم فعلًا:</strong> مركّب شهري للإضاءة الليلية من NASA («الرخام الأسود») بحساس التصوير الليلي؛ اسم المنتج والطبقة وتاريخ التوليد تُقرأ من ملف البيانات وتُعرض أعلى الصفحة.</li>
         <li><strong>وحدة التحليل:</strong> تجميع شهري على مستوى المحافظة الحقيقية؛ المربعات في هذه الصفحة للاختيار فقط وليست حدود التجميع.</li>
-        <li><strong>المؤشر ووحدتاه:</strong> المؤشر الكلي مجموع مرجّح بالمساحة للإشعاع المرصود فوق البكسلات الصالحة بوحدة <bdi class="unit" dir="ltr">nW·cm⁻²·sr⁻¹·km²</bdi>، ومتوسط الإشعاع بوحدة <bdi class="unit" dir="ltr">nW·cm⁻²·sr⁻¹</bdi> — مؤشر إشعاع مرجّح، لا قدرة ضوئية بالواط.</li>
+        <li><strong>المؤشر ووحدتاه:</strong> المؤشر الكلي مجموع مرجّح بالمساحة للإشعاع المرصود فوق البكسلات الصالحة بوحدة <bdi class="unit" dir="ltr">nW·cm⁻²·sr⁻¹·km²</bdi>، ومتوسط الإشعاع بوحدة <bdi class="unit" dir="ltr">nW·cm⁻²·sr⁻¹</bdi> ومقامه المساحة الصالحة داخل ما بعد حجب الشعلة، لا مساحة سوريا كاملة — مؤشر إشعاع مرجّح، لا قدرة ضوئية بالواط. ومدى حساسية أنصاف أقطار الحجب معروض بجانب الرقم الوطني، لا رقماً واحداً بلا مدى.</li>
         <li id="method-flare"><strong>شعلة الغاز:</strong> حالة حجبها تُقرأ من ملف البيانات وتُعرض بجانب كل رقم لا هنا فقط.</li>
         <li><strong>بوابات التغطية:</strong> حيث لا تكفي البكسلات الصالحة تُحجب القيمة العنوانية وتُعرض محجوبة بسببها؛ الحجب ليس صفرًا ولا يعني غياب الإضاءة.</li>
         <li><strong>الجودة ترافق كل قيمة:</strong> حالة كل محافظة وتغطيتها معروضتان مع رقمها في الخريطة والقائمة والجدول.</li>

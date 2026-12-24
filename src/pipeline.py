@@ -290,6 +290,16 @@ class PipelineError(RuntimeError):
     """Explicit pipeline failure. The run must stop; nothing is masked."""
 
 
+# Pinned 2026-12-24: the COD-AB resource hash recorded in every
+# published run's provenance (2026-10/11). The CLI defaults to it, so
+# a changed HDX resource fails closed; adopting a new boundary
+# version is a deliberate series-release decision, never a silent
+# mid-series swap.
+PINNED_BOUNDARY_SHA256 = (
+    "2119d965418a2bc2c43f6bfcd447b90f3337dcebbc1c6231d7590f0972f083de"
+)
+
+
 @dataclass(frozen=True)
 class PipelineConfig:
     """Everything one monthly run needs; defaults are the methodology's."""
@@ -330,6 +340,8 @@ class PipelineConfig:
     # the fetched/local boundary resource must hash to exactly this
     # SHA-256 or the run fails before any granule download -- a silent
     # HDX resource update must never change governorate areas mid-series.
+    # None via API (tests with synthetic boundaries); the CLI pins
+    # PINNED_BOUNDARY_SHA256 by default (see below).
     expected_boundary_sha256: Optional[str] = None
     # First-real-file gate: assumed scale/fill attributes (warnings from
     # black_marble) fail the run unless the operator has verified them
@@ -2659,7 +2671,7 @@ def _aggregate_impl(
             "name_en": ref.name_en if ref else "Syria",
             "status": status,
             "coverage_share": coverage,
-            "total_area_km2": acc.total_area,
+            "total_area_post_mask_km2": acc.total_area,
             "valid_area_km2": acc.valid_area,
             "sol": sol_observed if publish else None,
             "sol_observed": sol_observed,
@@ -2709,7 +2721,7 @@ def _aggregate_impl(
             ),
             # Masked shares are of the pre-mask total (retained +
             # masked), so they read as "share removed by the mask";
-            # total_area_km2 itself is the post-mask denominator.
+            # total_area_post_mask_km2 itself is the post-mask denominator.
             "flare_masked_area_km2": acc.masked_area,
             "flare_masked_area_share": (
                 acc.masked_area / (acc.total_area + acc.masked_area)
@@ -2818,7 +2830,7 @@ def _aggregate_impl(
             and valid_area > 0
         )
         return {
-            "total_area_km2": total_area,
+            "total_area_post_mask_km2": total_area,
             "valid_area_km2": valid_area,
             "coverage_share": coverage,
             "sol": sol if publish else None,
@@ -3068,7 +3080,10 @@ def _headline_fields(period: str, rows: Sequence[Mapping[str, Any]]) -> dict[str
         "status is the coverage status only (ok = area-coverage gate "
         "passed), never headline eligibility or publication approval; "
         "coverage_share denominator is the post-flare-mask area when "
-        "flare_masked is true, not the full boundary area",
+        "flare_masked is true, not the full boundary area; "
+        "mean_radiance denominator is valid_area_km2 (valid pixels "
+        "within the post-mask area), never the full boundary area; "
+        "total_area_post_mask_km2 is that post-mask area",
         "index_unit": "nW cm-2 sr-1 * km2",
         "mean_radiance_unit": "nW cm-2 sr-1",
         "national": view(national),
@@ -3959,7 +3974,8 @@ def build_parser() -> argparse.ArgumentParser:
         "cities.json here (default site/data)",
     )
     monthly.add_argument(
-        "--expected-boundary-sha256", default=None,
+        "--expected-boundary-sha256",
+        default="2119d965418a2bc2c43f6bfcd447b90f3337dcebbc1c6231d7590f0972f083de",
         help="frozen boundary resource SHA-256 (methodology 3.1); "
         "mismatch fails before any granule download",
     )
