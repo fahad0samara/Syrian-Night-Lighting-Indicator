@@ -36,7 +36,7 @@ const els = {
   detailVerdict: $("detail-verdict"), detailText: $("detail-text"),
   factStatus: $("fact-status"), factCoverage: $("fact-coverage"),
   factTotal: $("fact-index-total"), factMean: $("fact-index-mean"),
-  factFlare: $("fact-flare"), factPeriod: $("fact-period"), factHeadline: $("fact-headline"),
+  factFlare: $("fact-flare"), factFlareShares: $("fact-flare-shares"), factPeriod: $("fact-period"), factHeadline: $("fact-headline"),
   tableBody: $("data-table-body"), tableCaption: $("table-caption"),
   live: $("live-region"), toggleLabels: $("toggle-labels"), loadError: $("load-error")
 };
@@ -60,7 +60,18 @@ const num = (v, digits) => (typeof v === "number" && isFinite(v))
   ? iso(v.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits }))
   : null;
 const withUnit = (formatted, unit) => formatted === null ? null : formatted + " " + iso(unit);
-const periodText = (d) => d.period ? iso(d.period) : "غير مذكورة في ملف البيانات";
+const MONTHS_AR = ["كانون الثاني","شباط","آذار","نيسان","أيار","حزيران",
+  "تموز","آب","أيلول","تشرين الأول","تشرين الثاني","كانون الأول"];
+const periodText = (d) => {
+  const m = /^(\d{4})-(\d{2})$/.exec(d.period || "");
+  if (!m) return d.period ? iso(d.period) : "غير مذكورة في ملف البيانات";
+  return MONTHS_AR[Number(m[2]) - 1] + " " + iso(m[1]) + " (" + iso(d.period) + ")";
+};
+const generatedText = (d) => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(d.generated_at || "");
+  if (!m) return d.generated_at ? iso(d.generated_at) : "غير مذكور";
+  return iso(String(Number(m[3]))) + " " + MONTHS_AR[Number(m[2]) - 1] + " " + iso(m[1]);
+};
 const withheld = (status) => status === "missing_coverage"
   ? "محجوب لنقص التغطية — ليس صفرًا" : "محجوب في ملف البيانات — ليس صفرًا";
 const radiusText = (r) => (typeof r === "number" && isFinite(r))
@@ -82,8 +93,20 @@ const headlineText = (row) => {
     return "غير مذكورة في ملف البيانات";
   if (row.headline_eligible) return "مؤهّل للعنوان الرئيسي في ملف البيانات";
   const blockers = (row.headline_blockers || []).map((b) => BLOCKER_LABELS[b] || iso(b));
-  return "غير مؤهّل بعد للعنوان الرئيسي" +
+  return "مجمّع مؤقت غير عنواني: غير مؤهّل بعد للعنوان الرئيسي" +
     (blockers.length ? " — السبب: " + blockers.join("؛ ") : " — بلا سبب مذكور في الملف");
+};
+
+/* تسمية الرقم نفسه: ما دام headline_eligible=false فهو «مجمّع مؤقت غير
+   عنواني» في عنوان الرقم، لا في سطر جانبي فقط، والسبب بجانبه. */
+const provisionalSuffix = (row) => (!row || typeof row.headline_eligible !== "boolean")
+  ? " (أهلية العنوان غير مذكورة في الملف)"
+  : row.headline_eligible ? "" : " — مجمّع مؤقت غير عنواني";
+const maskedSharesText = (o) => {
+  if (!o || typeof o.flare_masked_area_share !== "number") return "غير مذكور في ملف البيانات";
+  return pct(o.flare_masked_area_share) + " من المساحة الإجمالية و" +
+    pct(o.flare_masked_sol_share) + " من مجموع الإضاءة المرصودة قبل الحجب " +
+    "استُبعدت كشعلة غاز (من البسط والمقام معًا، لا مصفّرة)";
 };
 
 /* إسناد NASA: من حقل attribution في ملف البيانات إن وُجد، وإلا اقتباس
@@ -107,7 +130,7 @@ function renderAttribution() {
   const citation = (attr && attr.citation) || (known && known.citation) || null;
   $("nasa-attribution-ar").textContent =
     "إسناد NASA: يعتمد هذا المؤشر على بيانات إضاءة ليلية شهرية من منتج " +
-    iso("NASA Black Marble " + (d.product || "")) + " الإصدار " + iso("2.0") +
+    iso("NASA Black Marble " + (d.product || "")) + " الإصدار " + iso((attr && attr.version) || "2.0") +
     "، حُصل عليها من " + iso("NASA Level 1 and Atmosphere Archive and Distribution System " +
     "Distributed Active Archive Center (LAADS DAAC)") + " عبر " + iso("NASA Earthdata") +
     ". بيانات " + iso("LAADS DAAC") + " متاحة للمشاركة المفتوحة دون قيود على الاستخدام " +
@@ -141,7 +164,7 @@ function renderNational() {
   $("badge-coverage").textContent = "التغطية الوطنية: " + pct(n.coverage_share);
   $("badge-flare").textContent = "شعلة الغاز: " + (masked ? "محجوبة" : "غير محجوبة بعد");
   $("badge-flare").classList.toggle("badge--demo", !masked);
-  $("badge-generated").textContent = "توليد البيانات: " + (d.generated_at ? iso(d.generated_at) : "غير مذكور");
+  $("badge-generated").textContent = "توليد البيانات: " + generatedText(d);
   $("strip-text").textContent =
     "الأرقام أدناه مجمّعات شهرية حقيقية للفترة " + periodText(d) +
     " تُقرأ من ملف البيانات؛ شعلة الغاز " + (masked ? "محجوبة في هذا الإصدار" : "غير محجوبة بعد") +
@@ -154,10 +177,17 @@ function renderNational() {
     (masked ? "محجوبة في هذا الإصدار" + radiusText(radius) : "غير محجوبة في هذا الإصدار") +
     " — والحالتان ترافقان كل رقم.";
 
+  $("national-index-label").innerHTML =
+    "المؤشر الكلي الوطني" + provisionalSuffix(nationalRow) +
+    ' <bdi class="unit" dir="ltr">' + UNIT_TOTAL + "</bdi>";
   $("national-index").textContent = nationalTotal !== null
     ? withUnit(nationalTotal, UNIT_TOTAL)
     : withheld(n.status) + "؛ الحالة في ملف البيانات: " + statusOf(n.status).label;
-  $("national-coverage").textContent = pct(n.coverage_share) + " من المساحة رُصدت ببكسلات صالحة";
+  $("national-coverage").textContent = pct(n.coverage_share) + (masked
+    ? " من المساحة المتبقية بعد استبعاد حجب الشعلة رُصدت ببكسلات صالحة (المقام بعد الحجب، لا مساحة سوريا كاملة)"
+    : " من المساحة رُصدت ببكسلات صالحة");
+  $("national-masked-shares").textContent = masked ? maskedSharesText(n)
+    : "لا استبعاد — شعلة الغاز غير محجوبة في هذا الإصدار";
   $("national-flare").textContent = flareText(d.flare_masked, radius);
   $("national-counts").textContent =
     iso(String(counts.ok)) + " تغطية كافية · " + iso(String(counts.low_quality)) +
@@ -178,7 +208,9 @@ function renderNational() {
   els.tableCaption.textContent =
     "مجمّعات الفترة " + periodText(d) + " كما وردت في ملف البيانات؛ المحجوب ليس صفرًا، و" +
     (masked ? "شعلة الغاز محجوبة." : "شعلة الغاز غير محجوبة بعد.") +
-    " الوحدات في عناوين الأعمدة.";
+    " الوحدات في عناوين الأعمدة." +
+    (nationalRow && nationalRow.headline_eligible === false
+      ? " الأرقام مجمّعات مؤقتة غير عنوانية: " + headline + "." : "");
 
   /* نصوص وصفية ديناميكية: لا ادعاء ثابت عن حالة قد تتغير بين إصدار وآخر */
   $("step-coverage").textContent =
@@ -194,7 +226,7 @@ function renderNational() {
     "المصدر المستخدم فعلًا: مركّب شهري للإضاءة الليلية من " + iso("NASA Black Marble") +
     " بحساس التصوير الليلي؛ المنتج " + iso(d.product || "غير مذكور") + " والطبقة " +
     iso(d.layer || "غير مذكورة") + " وتاريخ التوليد " +
-    (d.generated_at ? iso(d.generated_at) : "غير مذكور") + " كما وردت في ملف البيانات.";
+    generatedText(d) + " كما وردت في ملف البيانات.";
   $("method-flare").textContent = masked
     ? "شعلة الغاز محجوبة في هذا الإصدار" + radiusText(radius) +
       "؛ الحجب وحالته معروضان بجانب كل رقم لا هنا فقط، ولا يعني الحجب أن كل ضوء متبقٍّ كهرباء منزلية."
@@ -334,7 +366,12 @@ function render(announce) {
   els.factCoverage.textContent = pct(g.coverage_share);
   els.factTotal.textContent = withUnit(num(g.index_total, 0), UNIT_TOTAL) ?? withheld(g.status);
   els.factMean.textContent = withUnit(num(g.index_mean, 3), UNIT_MEAN) ?? withheld(g.status);
+  $("fact-index-total-label").innerHTML =
+    "مؤشر الإضاءة الكلي" + provisionalSuffix(rowOf("governorate", g)) +
+    ' <bdi class="unit" dir="ltr">' + UNIT_TOTAL + "</bdi>";
   els.factFlare.textContent = flareText(g.flare_masked, g.flare_mask_radius_km);
+  els.factFlareShares.textContent = g.flare_masked === true ? maskedSharesText(g)
+    : "لا استبعاد — شعلة الغاز غير محجوبة في هذا الإصدار";
   els.factHeadline.textContent = headlineText(rowOf("governorate", g));
   els.factPeriod.textContent = periodText(state.data);
   buildTiles();

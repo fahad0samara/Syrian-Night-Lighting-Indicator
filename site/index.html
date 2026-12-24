@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
 <meta name="description" content="مؤشر الإضاءة الليلية في سوريا — مجمّعات شهرية حقيقية من بيانات القمر الصناعي، مع إعلان التغطية وحجب القيم ناقصة التغطية. غير منشور بعد.">
 <title>مؤشر الإضاءة الليلية — سوريا | غير منشور بعد</title>
 <link rel="stylesheet" href="styles.css">
@@ -49,9 +50,10 @@
     </div>
     <div class="panel">
       <dl class="detail-facts national-facts">
-        <div><dt>المؤشر الكلي الوطني <bdi class="unit" dir="ltr">nW·cm⁻²·sr⁻¹·km²</bdi></dt><dd id="national-index">…</dd></div>
+        <div><dt id="national-index-label">المؤشر الكلي الوطني <bdi class="unit" dir="ltr">nW·cm⁻²·sr⁻¹·km²</bdi></dt><dd id="national-index">…</dd></div>
         <div><dt>التغطية الوطنية</dt><dd id="national-coverage">…</dd></div>
         <div><dt>شعلة الغاز</dt><dd id="national-flare">…</dd></div>
+        <div><dt>المستبعد كشعلة غاز</dt><dd id="national-masked-shares">…</dd></div>
         <div><dt>حالات المحافظات</dt><dd id="national-counts">…</dd></div>
         <div><dt>أهلية العنوان الرئيسي</dt><dd id="national-headline">…</dd></div>
         <div><dt>المنتج والطبقة</dt><dd id="national-product" dir="ltr">…</dd></div>
@@ -93,9 +95,10 @@
         <dl class="detail-facts">
           <div><dt>حالة البيانات</dt><dd id="fact-status">…</dd></div>
           <div><dt>تغطية المحافظة</dt><dd id="fact-coverage">…</dd></div>
-          <div><dt>مؤشر الإضاءة الكلي <bdi class="unit" dir="ltr">nW·cm⁻²·sr⁻¹·km²</bdi></dt><dd id="fact-index-total">…</dd></div>
+          <div><dt id="fact-index-total-label">مؤشر الإضاءة الكلي <bdi class="unit" dir="ltr">nW·cm⁻²·sr⁻¹·km²</bdi></dt><dd id="fact-index-total">…</dd></div>
           <div><dt>متوسط الإشعاع <bdi class="unit" dir="ltr">nW·cm⁻²·sr⁻¹</bdi></dt><dd id="fact-index-mean">…</dd></div>
           <div><dt>شعلة الغاز</dt><dd id="fact-flare">…</dd></div>
+          <div><dt>المستبعد كشعلة غاز</dt><dd id="fact-flare-shares">…</dd></div>
           <div><dt>أهلية العنوان الرئيسي</dt><dd id="fact-headline">…</dd></div>
           <div><dt>الفترة</dt><dd id="fact-period">…</dd></div>
         </dl>
@@ -246,6 +249,7 @@
       <p id="nasa-attribution-ar">إسناد NASA: يُقرأ منتج البيانات من الملف عند التحميل، ويُعرض إقرار المصدر واقتباسه هنا.</p>
       <blockquote class="citation" id="nasa-citation" lang="en" dir="ltr"></blockquote>
       <p class="footer-sub" id="other-attribution"></p>
+      <p class="footer-sub">ترخيص المشروع: الكود MIT (Fahad Samara)، والمجمّعات والوثائق المشتقة CC BY 4.0 في حدود حقوق المشروع فيها — مع بقاء إسناد المصادر الأصلية واجباً (NASA Black Marble، ومواقع شعلة الغاز OGIM بترخيص CC BY 4.0، وحدود OCHA COD-AB)، ولا يمنح الترخيص حقاً إضافياً في بياناتها.</p>
     </div>
   </div>
 </footer>

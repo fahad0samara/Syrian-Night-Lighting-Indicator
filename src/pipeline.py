@@ -2711,6 +2711,18 @@ def _aggregate_impl(
                 if (acc.sol + acc.masked_sol) > 0 else None
             ),
             "flare_masked_weighted_pixel_count": acc.masked_weighted_pixels,
+            # Exact-zero masked SOL is data, not missingness: masked
+            # SOL sums area*value over QA-0 valid (value >= 0) pixels
+            # with positive area weights, so 0.0 with valid masked
+            # area > 0 means every such pixel's radiance is exactly
+            # 0 (e.g. Ar-Raqqa 2026-10/11: 146.75 km2 masked, all
+            # valid, SOL 0.0, while the 10 km sensitivity ring is
+            # non-zero). Null -- not 0.0 -- means no valid masked
+            # area at all. Flag it so consumers never read the zero
+            # as a dropped/failed aggregation.
+            "flare_masked_sol_zero_valid": bool(
+                acc.masked_valid_area > 0 and acc.masked_sol == 0.0
+            ),
             # Methodology 4.3 headline needs BOTH >=90% area coverage
             # AND >=95% reference-lit coverage, on a flare-masked
             # series. The flare mask now exists; the reference-lit
@@ -2807,6 +2819,10 @@ def _aggregate_impl(
             "flare_masked_sol_share": (
                 masked_sol / (sol + masked_sol)
                 if (sol + masked_sol) > 0 else None
+            ),
+            # Same exact-zero semantics as the headline rows.
+            "flare_masked_sol_zero_valid": bool(
+                masked_valid_area > 0 and masked_sol == 0.0
             ),
         }
 
@@ -2967,6 +2983,22 @@ def _headline_fields(period: str, rows: Sequence[Mapping[str, Any]]) -> dict[str
     and the workflow's Validate outputs step cannot drift apart.
     """
     national = next((r for r in rows if r.get("level") == "national"), None)
+    # Headline gate (methodology 4.3): a published index whose row is
+    # not headline_eligible is a PROVISIONAL aggregate, never a
+    # headline. Label it at the top level so no consumer (site,
+    # validator, downstream join) can present it as the headline by
+    # reading `index` alone. Missing eligibility fails closed.
+    eligible = bool(national and national.get("headline_eligible") is True)
+    blockers = list((national or {}).get("headline_blockers") or [])
+    if not eligible and not blockers:
+        blockers = ["headline_eligibility_not_evaluated"]
+    index = national.get("sol") if national else None
+    if index is None:
+        headline_status = "withheld"
+    elif eligible:
+        headline_status = "headline_eligible"
+    else:
+        headline_status = "provisional_not_headline_eligible"
 
     def view(row):
         if row is None:
@@ -2986,14 +3018,23 @@ def _headline_fields(period: str, rows: Sequence[Mapping[str, Any]]) -> dict[str
             "flare_mask_radius_km": row.get("flare_mask_radius_km"),
             "flare_masked_area_share": row.get("flare_masked_area_share"),
             "flare_masked_sol_share": row.get("flare_masked_sol_share"),
+            "headline_eligible": row.get("headline_eligible") is True,
+            "headline_blockers": list(row.get("headline_blockers") or []),
         }
 
     return {
         "month": period,
-        "index": national.get("sol") if national else None,
+        "index": index,
+        "headline_eligible": eligible,
+        "headline_blockers": blockers,
+        "headline_status": headline_status,
         "index_definition": "national SOL (area-weighted radiance "
         "index, nW cm-2 sr-1 * km2); null when withheld by coverage "
-        "gates; month is an alias of period; national.index_total/"
+        "gates; when headline_status is "
+        "provisional_not_headline_eligible the index is a provisional "
+        "aggregate and must not be cited as the headline (see "
+        "headline_blockers); month is an alias of period; "
+        "national.index_total/"
         "index_mean and governorates[].adm1_pcode/index_total/"
         "index_mean are views of the same rows, defined here only",
         "national": view(national),
