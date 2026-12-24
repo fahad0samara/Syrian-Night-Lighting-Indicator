@@ -2205,5 +2205,6 @@
   ],
   "latest_period": "2026-11",
   "run_period": "2026-11",
-  "note": "Latest monthly aggregates of the main series (VJ146A3 / AllAngle_Composite_Snow_Free); latest_period is the maximum processed period in that series, so backfilling an older month never moves this file backwards. Sensitivity/other layers are separate series and are never mixed in. flare_masked=true (5 km OGIM union mask when true; see provenance and the flare_mask block). Null headline values are withheld by coverage gates, never zeros."
+  "note": "Latest monthly aggregates of the main series (VJ146A3 / AllAngle_Composite_Snow_Free); latest_period is the maximum processed period in that series, so backfilling an older month never moves this file backwards. Sensitivity/other layers are separate series and are never mixed in. flare_masked=true (5 km OGIM union mask when true; see provenance and the flare_mask block). Null headline values are withheld by coverage gates, never zeros.",
+  "derived_data_license": "Project aggregates/documentation: CC BY 4.0 (see LICENSE-DATA.md), covering only the project's own contribution; source data (NASA Black Marble with DOI in attribution, OGIM, OCHA) remains under its providers' terms and must be attributed alongside the project."
 }
