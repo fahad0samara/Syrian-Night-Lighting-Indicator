@@ -8,7 +8,7 @@
 
 | العنصر | الاختيار المقترح | الترخيص/الوضع | الالتزام الأساسي |
 |---|---|---|---|
-| الإضاءة الليلية الأساسية | NASA Black Marble **VNP46A3** و/أو **VJ146A3**، الإصدار 2.0 | بيانات NASA Earthdata/LAADS DAAC: مشاركة مفتوحة «without restriction»؛ منتجات LAADS «not copyrighted» وبلا قيود على الاستخدام اللاحق أو إعادة التوزيع | النسبة والاقتباس مطلوبان عمليًا/مهنيًا: LAADS تطلب acknowledgment + citation عند نشر البيانات أو نتائج مشتقة |
+| الإضاءة الليلية الأساسية | NASA Black Marble **VNP46A3** و/أو **VJ146A3**، الإصدار 2.0 | بيانات NASA Earthdata/LAADS DAAC تُستخدم وفق شروط NASA/LAADS مع الإقرار والاقتباس (نصوص المصدر الحرفية في §2.1) | النسبة والاقتباس مطلوبان عمليًا/مهنيًا: LAADS تطلب acknowledgment + citation عند نشر البيانات أو نتائج مشتقة |
 | تحقق/مقارنة اختيارية | EOG **VIIRS Nighttime Lights (VNL)** | **CC BY 4.0** للمنتجات المشمولة في وثيقة EOG، ومنها VNL | نسبة صريحة بصيغة EOG، بيان التعديلات، واقتباس ورقة مناسبة؛ شعار EOG للرسوم كبيرة الحجم |
 | حدود المحافظات | **OCHA COD-AB عبر HDX**: ‏*Syrian Arab Republic - Subnational Administrative Boundaries* | **CC BY 3.0 IGO** بحسب سجل مجموعة البيانات المتداول/المفهرس؛ يجب تأكيد الحقل على صفحة HDX والملف المنزّل | نسبة OCHA FISS/HDX، رابط الترخيص، بيان التبسيط/التعديل، وعدم الإيحاء بتأييد الأمم المتحدة |
 | بديل حدود | geoBoundaries لملف سوريا المحدد | ترخيص كل ملف/بلد على حدة؛ ملفات سوريا الإنسانية منسوبة عادة إلى UNCS/UNOCHA وبترخيص **CC BY 3.0 IGO**، بينما تصف geoBoundaries قاعدة بياناتها عمومًا بأنها CC BY 4.0 | لا تعتمد الوصف العام وحده؛ انسخ `boundaryLicense` و`boundarySource` من سجل الملف، وانسب geoBoundaries وRunfola et al. (2020) والمصدر الأصلي |
@@ -25,7 +25,7 @@
 بهذا نتجنب خطأين شائعين:
 
 1. وضع شعار `CC BY 4.0` على المستودع كله وكأن ملفات NASA/OCHA/EOG الخام أصبحت ملكنا.
-2. حذف نسبة المصدر بحجة أن بيانات NASA «بلا قيود»؛ غياب القيد القانوني لا يلغي واجب النسبة العلمية الذي تطلبه LAADS.
+2. حذف نسبة المصدر بحجة انفتاح بيانات NASA؛ شروط NASA/LAADS وواجب النسبة العلمية الذي تطلبه LAADS لا يسقطان بانفتاح البيانات.
 
 ---
 
@@ -41,7 +41,7 @@
   - «are not copyrighted»؛
   - ومع ذلك تطلب LAADS عند نشر بيانات NASA أو نتائج مشتقة منها إدراج **acknowledgment and citation**.
 
-**استنتاج عملي:** يجوز استخدام المنتجين، واشتقاق مجمّعات وخرائط، وإعادة توزيع الخام أو المشتق، بما في ذلك على موقع عام أو GitHub، مع النسبة والاقتباس وبيان أن الحسابات والتفسيرات لنا وليست منتج NASA. لا نسمّي البيانات في واجهتنا «CC0» ما لم تظهر هذه التسمية صراحة في سجل الملف/المجموعة التي نستخدمها؛ الصياغة الرسمية الآمنة هي: **NASA Earthdata/LAADS DAAC — openly shared without restriction; citation requested**.
+**استنتاج عملي:** يُستخدم المنتجان وتُشتق منهما مجمّعات وخرائط وفق شروط NASA/LAADS مع الإقرار والاقتباس وبيان أن الحسابات والتفسيرات لنا وليست منتج NASA. لا نسمّي البيانات في واجهتنا «CC0» ما لم تظهر هذه التسمية صراحة في سجل الملف/المجموعة التي نستخدمها، ولا نصفها في نصوصنا بأنها «دون قيود» — تلك عبارة المصدر الحرفية أعلاه، لا صياغتنا؛ الصياغة الآمنة المعتمدة في المشروع هي: **NASA Earthdata/LAADS DAAC — used subject to NASA/LAADS terms, with acknowledgement and citation** (بالعربية: وفق شروط NASA/LAADS مع الإقرار والاقتباس).
 
 > حساب NASA Earthdata Login شرط وصول تقني لبعض التنزيلات، وليس ترخيصًا إضافيًا ولا إذن نشر خاصًا. لا تُنشر بيانات اعتماد الحساب ولا تُضمَّن في المستودع.
 
@@ -68,7 +68,7 @@
 
 - لا تستخدم شعار NASA أو Black Marble بما يوحي بشراكة أو تأييد أو اعتماد رسمي للمؤشر.
 - صور/صور فوتوغرافية من موقع LAADS قد تكون لها حقوق واعتمادات مختلفة عن منتجات البيانات؛ وثيقة LAADS نفسها تنبّه إلى مراجعة حقوق كل صورة. لا نأخذ صورًا توضيحية من الموقع دون فحص اعتمادها الخاص.
-- «بلا قيود» لا تعني أن NASA تتحمل مسؤولية دقة تجميعنا على مستوى المحافظة أو تفسيرنا الاقتصادي/الاجتماعي؛ يجب فصل مسؤولية المصدر عن مسؤولية المشروع في النص.
+- انفتاح البيانات لا يعني أن NASA تتحمل مسؤولية دقة تجميعنا على مستوى المحافظة أو تفسيرنا الاقتصادي/الاجتماعي؛ يجب فصل مسؤولية المصدر عن مسؤولية المشروع في النص.
 
 ---
 
@@ -210,9 +210,9 @@ geoBoundaries قاعدة حدود مفتوحة الترخيص توثّق مصد�
 | **مجمّعات محافظة/شهر أو سنة** | نعم، مع اقتباس NASA وبيان طريقة التجميع | نعم، CC BY 4.0 مع إشعار EOG وبيان التعديل | نعم؛ انسب الحدود إذا كانت الهندسة/الأسماء/الرموز جزءًا من الجدول أو الخريطة | نعم، CC BY 4.0 مع النسبة وبيان التعديل |
 | **خرائط ورسوم من صنعنا** | نعم، مع نسبة NASA في التذييل أو صفحة مرتبطة بوضوح | نعم، مع إشعار EOG؛ شعار EOG للرسوم الكبيرة، والسطر المختصر للصور الصغيرة | نعم، مع نسبة مصدر الحدود وترخيصه وبيان التبسيط إن وجد | نعم لأرقام قاعدة البيانات؛ لا تنسخ رسوم تقرير GGFR نفسها |
 | **قصاصة راستر لسوريا / بلاطات / GeoTIFF مشتق** | نعم من جهة ترخيص NASA، مع النسبة وبيان القص/إعادة الإسقاط/الترشيح | نعم تحت CC BY 4.0 مع النسبة وبيان التغييرات | لا ينطبق | لا ينطبق غالبًا |
-| **الملفات الخام كما نُزّلت** | يجوز قانونًا بحسب LAADS «no restrictions on redistribution»، لكن لا يُنصح باستضافة نسخة خام ضخمة في GitHub؛ اربط بالمصدر وانشر مجمّعاتنا وقصاصات صغيرة موثقة عند الحاجة | يجوز تحت CC BY 4.0 مع النسبة، لكن الأفضل الربط بالمصدر وعدم ادعاء أن النسخة منتجنا | يجوز تحت CC BY 3.0 IGO مع النسبة؛ إن بسّطنا الهندسة فانشرها بوصفها نسخة معدّلة واذكر التبسيط | يجوز لملفات قاعدة البيانات CC BY 4.0 مع النسبة؛ لا تعِد نشر مدخلات طرف ثالث غير مشمولة |
+| **الملفات الخام كما نُزّلت** | وفق شروط NASA/LAADS مع الإقرار والاقتباس، لكن لا يُنصح باستضافة نسخة خام ضخمة في GitHub؛ اربط بالمصدر وانشر مجمّعاتنا وقصاصات صغيرة موثقة عند الحاجة | يجوز تحت CC BY 4.0 مع النسبة، لكن الأفضل الربط بالمصدر وعدم ادعاء أن النسخة منتجنا | يجوز تحت CC BY 3.0 IGO مع النسبة؛ إن بسّطنا الهندسة فانشرها بوصفها نسخة معدّلة واذكر التبسيط | يجوز لملفات قاعدة البيانات CC BY 4.0 مع النسبة؛ لا تعِد نشر مدخلات طرف ثالث غير مشمولة |
 | **إعادة الترخيص باسم المشروع** | لا ندّعي ملكية الخام ولا نمنع غيرنا من حق منحه المصدر | تبقى CC BY 4.0 واسم EOG ملازمًا | تبقى تحت ترخيص المصدر الأصلي؛ مساهمتنا في التبسيط/التنسيق فقط يمكن ترخيصها منا | تبقى CC BY 4.0 واسم GGFR/World Bank ملازمًا |
-| **استخدام تجاري مستقبلي** | لا قيد في وثيقة LAADS المذكورة | مسموح CC BY 4.0 | مسموح ضمن CC BY 3.0 IGO مع النسبة وعدم الإيحاء بالتأييد | مسموح لقاعدة البيانات CC BY 4.0؛ نصوص التقارير غير التجارية حكمها مختلف |
+| **استخدام تجاري مستقبلي** | وفق شروط NASA/LAADS المذكورة، مع الإقرار والاقتباس | مسموح CC BY 4.0 | مسموح ضمن CC BY 3.0 IGO مع النسبة وعدم الإيحاء بالتأييد | مسموح لقاعدة البيانات CC BY 4.0؛ نصوص التقارير غير التجارية حكمها مختلف |
 
 ### قواعد نشر عملية للمستودع والموقع
 
@@ -338,8 +338,8 @@ Source: EOG, Colorado School of Mines. Boundaries: OCHA COD-AB/HDX. Project calc
 يعتمد هذا المؤشر على بيانات إضاءة ليلية شهرية من منتج NASA Black Marble
 [VNP46A3 و/أو VJ146A3، الإصدار 2.0]، التي حُصل عليها من NASA Level 1 and
 Atmosphere Archive and Distribution System Distributed Active Archive Center
-(LAADS DAAC) عبر NASA Earthdata. بيانات LAADS DAAC متاحة للمشاركة المفتوحة
-دون قيود على الاستخدام اللاحق أو إعادة التوزيع، مع طلب النسبة والاقتباس.
+(LAADS DAAC) عبر NASA Earthdata. تُستخدم بيانات LAADS DAAC وفق شروط
+NASA/LAADS مع الإقرار والاقتباس.
 القصّ على سوريا، والترشيح، والتجميع على مستوى المحافظة، وحساب المؤشرات،
 والتفسيرات المعروضة هنا من عمل المشروع وليست منتجًا من NASA، ولا تعني
 نسبة المصدر أن NASA تؤيد هذا المؤشر أو نتائجه.
@@ -365,9 +365,8 @@ Attribution 3.0 Intergovernmental Organisations (CC BY 3.0 IGO).
 Nighttime-light inputs are from NASA Black Marble
 [VNP46A3 and/or VJ146A3, version 2.0], obtained from the NASA Level 1 and
 Atmosphere Archive and Distribution System Distributed Active Archive Center
-(LAADS DAAC) via NASA Earthdata. LAADS DAAC data are openly shared without
-restriction on subsequent use or redistribution; acknowledgement and citation
-are requested. Clipping to Syria, filtering, governorate-level aggregation,
+(LAADS DAAC) via NASA Earthdata. LAADS DAAC data are used subject to
+NASA/LAADS terms, with acknowledgement and citation. Clipping to Syria, filtering, governorate-level aggregation,
 indicator calculations and interpretation are by this project and are not NASA
 products. Acknowledgement does not imply NASA endorsement.
 
@@ -454,7 +453,7 @@ https://doi.org/10.1371/journal.pone.0231866.
       "name": "NASA Black Marble VNP46A3/VJ146A3 v2",
       "provider": "NASA Earthdata / LAADS DAAC",
       "doi": ["10.5067/VIIRS/VNP46A3.002", "10.5067/VIIRS/VJ146A3.002"],
-      "terms": "Openly shared without restriction; acknowledgement and citation requested",
+      "terms": "Subject to NASA/LAADS terms; acknowledgement and citation requested",
       "accessed": "YYYY-MM-DD",
       "modifications": "Clipped to Syria; filtered; aggregated by governorate"
     },
@@ -511,7 +510,7 @@ data: [clipping/filtering/aggregation as documented].
   product: "VNP46A3"
   version: "2.0"
   doi: "10.5067/VIIRS/VNP46A3.002"
-  licence_or_terms: "Openly shared without restriction; acknowledgement and citation requested"
+  licence_or_terms: "Subject to NASA/LAADS terms; acknowledgement and citation requested"
   accessed: "YYYY-MM-DD"
   files: []
   modifications: "Clipped to Syria; filtered; aggregated by governorate"

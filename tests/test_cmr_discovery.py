@@ -17,7 +17,6 @@ sys.path.insert(
 
 import cmr_discovery as cmr  # noqa: E402
 
-
 # ---------------------------------------------------------------------------
 # Fixtures modelled on the live CMR response shape (verified 2026-12-23):
 # inherited collection links, overlap month, polygons, CMR-Hits header.

@@ -4,11 +4,30 @@
   "period": "2026-10",
   "product": "VJ146A3",
   "layer": "NearNadir_Composite_Snow_Free",
+  "layer_role": "sensitivity",
+  "attribution": {
+    "acknowledgement": "Nighttime-light inputs are from NASA Black Marble VJ146A3 version 2.0, obtained from the NASA Level 1 and Atmosphere Archive and Distribution System Distributed Active Archive Center (LAADS DAAC) via NASA Earthdata. LAADS DAAC data are used subject to NASA/LAADS terms, with acknowledgement and citation. Governorate aggregation, indicator calculations and interpretation are by this project and are not NASA products. Acknowledgement does not imply NASA endorsement.",
+    "product": "VJ146A3",
+    "version": "2.0",
+    "provider": "NASA Earthdata / LAADS DAAC",
+    "doi": "10.5067/VIIRS/VJ146A3.002",
+    "citation": "NASA VIIRS Land Science Investigator-led Processing System. (2025). VIIRS/JPSS1 Lunar BRDF-Adjusted Nighttime Lights Monthly L3 Global 15 arc second Linear Lat Lon Grid [Dataset]. NASA Level 1 and Atmosphere Archive and Distribution System Distributed Active Archive Center. https://doi.org/10.5067/VIIRS/VJ146A3.002",
+    "terms": "Subject to NASA/LAADS terms; acknowledgement and citation requested"
+  },
   "generated_at": "2026-12-23T16:37:46Z",
+  "derived_data_license": "Project aggregates/documentation: CC BY 4.0 (see LICENSE-DATA.md), covering only the project's own contribution; source data (NASA Black Marble with DOI in attribution, OGIM, OCHA) remains under its providers' terms and must be attributed alongside the project.",
   "flare_masked": false,
   "month": "2026-10",
   "index": null,
-  "index_definition": "national SOL (area-weighted radiance index, nW cm-2 sr-1 * km2); null when withheld by coverage gates; month is an alias of period; national.index_total/index_mean and governorates[].adm1_pcode/index_total/index_mean are views of the same rows, defined here only",
+  "headline_eligible": false,
+  "headline_blockers": [
+    "flare_mask_not_applied",
+    "reference_lit_coverage_not_evaluated"
+  ],
+  "headline_status": "withheld",
+  "index_definition": "national SOL (area-weighted radiance index, nW cm-2 sr-1 * km2); null when withheld by coverage gates; month is an alias of period; national.index_total/index_mean and governorates[].adm1_pcode/index_total/index_mean are views of the same rows, defined here only; when headline_status is provisional_not_headline_eligible the index is a provisional aggregate and must not be cited as the headline (see headline_blockers); status is the coverage status only (ok = area-coverage gate passed), never headline eligibility or publication approval; coverage_share denominator is the post-flare-mask area when flare_masked is true, not the full boundary area",
+  "index_unit": "nW cm-2 sr-1 * km2",
+  "mean_radiance_unit": "nW cm-2 sr-1",
   "national": {
     "adm1_pcode": null,
     "iso3166_2": "SY",
@@ -19,7 +38,8 @@
     "index_mean": null,
     "coverage_share": 0.45177477591133247,
     "share_of_national_sol": null,
-    "flare_masked": false
+    "flare_masked": false,
+    "headline_status": "withheld"
   },
   "governorates": [
     {
@@ -32,7 +52,8 @@
       "index_mean": 33.53022641450885,
       "coverage_share": 0.9689552777699159,
       "share_of_national_sol": null,
-      "flare_masked": false
+      "flare_masked": false,
+      "headline_status": "provisional_not_headline_eligible"
     },
     {
       "adm1_pcode": "SY02",
@@ -44,7 +65,8 @@
       "index_mean": 0.604932839851199,
       "coverage_share": 0.8748370630066735,
       "share_of_national_sol": null,
-      "flare_masked": false
+      "flare_masked": false,
+      "headline_status": "provisional_not_headline_eligible"
     },
     {
       "adm1_pcode": "SY03",
@@ -56,7 +78,8 @@
       "index_mean": null,
       "coverage_share": 0.6932221955703335,
       "share_of_national_sol": null,
-      "flare_masked": false
+      "flare_masked": false,
+      "headline_status": "withheld"
     },
     {
       "adm1_pcode": "SY04",
@@ -68,7 +91,8 @@
       "index_mean": null,
       "coverage_share": 0.27062312463335814,
       "share_of_national_sol": null,
-      "flare_masked": false
+      "flare_masked": false,
+      "headline_status": "withheld"
     },
     {
       "adm1_pcode": "SY05",
@@ -80,7 +104,8 @@
       "index_mean": null,
       "coverage_share": 0.6568249974157636,
       "share_of_national_sol": null,
-      "flare_masked": false
+      "flare_masked": false,
+      "headline_status": "withheld"
     },
     {
       "adm1_pcode": "SY06",
@@ -92,7 +117,8 @@
       "index_mean": 0.5932566733053661,
       "coverage_share": 0.8922545861556097,
       "share_of_national_sol": null,
-      "flare_masked": false
+      "flare_masked": false,
+      "headline_status": "provisional_not_headline_eligible"
     },
     {
       "adm1_pcode": "SY07",
@@ -104,7 +130,8 @@
       "index_mean": 0.654583873500265,
       "coverage_share": 0.9040946399171822,
       "share_of_national_sol": null,
-      "flare_masked": false
+      "flare_masked": false,
+      "headline_status": "provisional_not_headline_eligible"
     },
     {
       "adm1_pcode": "SY08",
@@ -116,7 +143,8 @@
       "index_mean": null,
       "coverage_share": 0.25995374446339065,
       "share_of_national_sol": null,
-      "flare_masked": false
+      "flare_masked": false,
+      "headline_status": "withheld"
     },
     {
       "adm1_pcode": "SY09",
@@ -128,7 +156,8 @@
       "index_mean": null,
       "coverage_share": 0.10181714988017121,
       "share_of_national_sol": null,
-      "flare_masked": false
+      "flare_masked": false,
+      "headline_status": "withheld"
     },
     {
       "adm1_pcode": "SY10",
@@ -140,7 +169,8 @@
       "index_mean": 0.7880255168182397,
       "coverage_share": 0.8717825442615782,
       "share_of_national_sol": null,
-      "flare_masked": false
+      "flare_masked": false,
+      "headline_status": "provisional_not_headline_eligible"
     },
     {
       "adm1_pcode": "SY11",
@@ -152,7 +182,8 @@
       "index_mean": null,
       "coverage_share": 0.12969635555365558,
       "share_of_national_sol": null,
-      "flare_masked": false
+      "flare_masked": false,
+      "headline_status": "withheld"
     },
     {
       "adm1_pcode": "SY12",
@@ -164,7 +195,8 @@
       "index_mean": 0.9937125401546761,
       "coverage_share": 0.8200686309871289,
       "share_of_national_sol": null,
-      "flare_masked": false
+      "flare_masked": false,
+      "headline_status": "provisional_not_headline_eligible"
     },
     {
       "adm1_pcode": "SY13",
@@ -176,7 +208,8 @@
       "index_mean": 0.07062445940399925,
       "coverage_share": 0.9392746988349574,
       "share_of_national_sol": null,
-      "flare_masked": false
+      "flare_masked": false,
+      "headline_status": "provisional_not_headline_eligible"
     },
     {
       "adm1_pcode": "SY14",
@@ -188,7 +221,8 @@
       "index_mean": null,
       "coverage_share": 0.7478378349273851,
       "share_of_national_sol": null,
-      "flare_masked": false
+      "flare_masked": false,
+      "headline_status": "withheld"
     }
   ],
   "method_summary": "sum(w * A * L) over valid pixels, w = fractional pixel weight inside the governorate, A = exact spherical pixel area km2, L = radiance nW cm-2 sr-1; an area-weighted radiance index, not total light output in watts",
@@ -198,6 +232,7 @@
       "period": "2026-10",
       "product": "VJ146A3",
       "layer": "NearNadir_Composite_Snow_Free",
+      "layer_role": "sensitivity",
       "level": "national",
       "iso3166_2": "SY",
       "pcode_legacy": null,
@@ -233,6 +268,9 @@
         "flare_mask_not_applied",
         "reference_lit_coverage_not_evaluated"
       ],
+      "headline_status": "withheld",
+      "sol_unit": "nW cm-2 sr-1 * km2",
+      "mean_radiance_unit": "nW cm-2 sr-1",
       "lit_area_km2_gt_1": null,
       "lit_area_km2_gt_1_observed": 7471.035699205179,
       "lit_share_of_valid_gt_1": null,
@@ -247,6 +285,7 @@
       "period": "2026-10",
       "product": "VJ146A3",
       "layer": "NearNadir_Composite_Snow_Free",
+      "layer_role": "sensitivity",
       "level": "governorate",
       "iso3166_2": "SY-DI",
       "pcode_legacy": "SY01",
@@ -282,6 +321,9 @@
         "flare_mask_not_applied",
         "reference_lit_coverage_not_evaluated"
       ],
+      "headline_status": "provisional_not_headline_eligible",
+      "sol_unit": "nW cm-2 sr-1 * km2",
+      "mean_radiance_unit": "nW cm-2 sr-1",
       "lit_area_km2_gt_1": 113.0973848844728,
       "lit_area_km2_gt_1_observed": 113.0973848844728,
       "lit_share_of_valid_gt_1": 1.0,
@@ -296,6 +338,7 @@
       "period": "2026-10",
       "product": "VJ146A3",
       "layer": "NearNadir_Composite_Snow_Free",
+      "layer_role": "sensitivity",
       "level": "governorate",
       "iso3166_2": "SY-HL",
       "pcode_legacy": "SY02",
@@ -331,6 +374,9 @@
         "flare_mask_not_applied",
         "reference_lit_coverage_not_evaluated"
       ],
+      "headline_status": "provisional_not_headline_eligible",
+      "sol_unit": "nW cm-2 sr-1 * km2",
+      "mean_radiance_unit": "nW cm-2 sr-1",
       "lit_area_km2_gt_1": 1896.012240599678,
       "lit_area_km2_gt_1_observed": 1896.012240599678,
       "lit_share_of_valid_gt_1": 0.10819412115593167,
@@ -345,6 +391,7 @@
       "period": "2026-10",
       "product": "VJ146A3",
       "layer": "NearNadir_Composite_Snow_Free",
+      "layer_role": "sensitivity",
       "level": "governorate",
       "iso3166_2": "SY-RD",
       "pcode_legacy": "SY03",
@@ -380,6 +427,9 @@
         "flare_mask_not_applied",
         "reference_lit_coverage_not_evaluated"
       ],
+      "headline_status": "withheld",
+      "sol_unit": "nW cm-2 sr-1 * km2",
+      "mean_radiance_unit": "nW cm-2 sr-1",
       "lit_area_km2_gt_1": null,
       "lit_area_km2_gt_1_observed": 1555.4066952979636,
       "lit_share_of_valid_gt_1": null,
@@ -394,6 +444,7 @@
       "period": "2026-10",
       "product": "VJ146A3",
       "layer": "NearNadir_Composite_Snow_Free",
+      "layer_role": "sensitivity",
       "level": "governorate",
       "iso3166_2": "SY-HI",
       "pcode_legacy": "SY04",
@@ -429,6 +480,9 @@
         "flare_mask_not_applied",
         "reference_lit_coverage_not_evaluated"
       ],
+      "headline_status": "withheld",
+      "sol_unit": "nW cm-2 sr-1 * km2",
+      "mean_radiance_unit": "nW cm-2 sr-1",
       "lit_area_km2_gt_1": null,
       "lit_area_km2_gt_1_observed": 418.18668021173556,
       "lit_share_of_valid_gt_1": null,
@@ -443,6 +497,7 @@
       "period": "2026-10",
       "product": "VJ146A3",
       "layer": "NearNadir_Composite_Snow_Free",
+      "layer_role": "sensitivity",
       "level": "governorate",
       "iso3166_2": "SY-HM",
       "pcode_legacy": "SY05",
@@ -478,6 +533,9 @@
         "flare_mask_not_applied",
         "reference_lit_coverage_not_evaluated"
       ],
+      "headline_status": "withheld",
+      "sol_unit": "nW cm-2 sr-1 * km2",
+      "mean_radiance_unit": "nW cm-2 sr-1",
       "lit_area_km2_gt_1": null,
       "lit_area_km2_gt_1_observed": 710.3750796508107,
       "lit_share_of_valid_gt_1": null,
@@ -492,6 +550,7 @@
       "period": "2026-10",
       "product": "VJ146A3",
       "layer": "NearNadir_Composite_Snow_Free",
+      "layer_role": "sensitivity",
       "level": "governorate",
       "iso3166_2": "SY-LA",
       "pcode_legacy": "SY06",
@@ -527,6 +586,9 @@
         "flare_mask_not_applied",
         "reference_lit_coverage_not_evaluated"
       ],
+      "headline_status": "provisional_not_headline_eligible",
+      "sol_unit": "nW cm-2 sr-1 * km2",
+      "mean_radiance_unit": "nW cm-2 sr-1",
       "lit_area_km2_gt_1": 250.08733010299142,
       "lit_area_km2_gt_1_observed": 250.08733010299142,
       "lit_share_of_valid_gt_1": 0.11758161149086825,
@@ -541,6 +603,7 @@
       "period": "2026-10",
       "product": "VJ146A3",
       "layer": "NearNadir_Composite_Snow_Free",
+      "layer_role": "sensitivity",
       "level": "governorate",
       "iso3166_2": "SY-ID",
       "pcode_legacy": "SY07",
@@ -576,6 +639,9 @@
         "flare_mask_not_applied",
         "reference_lit_coverage_not_evaluated"
       ],
+      "headline_status": "provisional_not_headline_eligible",
+      "sol_unit": "nW cm-2 sr-1 * km2",
+      "mean_radiance_unit": "nW cm-2 sr-1",
       "lit_area_km2_gt_1": 732.7623403654726,
       "lit_area_km2_gt_1_observed": 732.7623403654726,
       "lit_share_of_valid_gt_1": 0.14828199749745793,
@@ -590,6 +656,7 @@
       "period": "2026-10",
       "product": "VJ146A3",
       "layer": "NearNadir_Composite_Snow_Free",
+      "layer_role": "sensitivity",
       "level": "governorate",
       "iso3166_2": "SY-HA",
       "pcode_legacy": "SY08",
@@ -625,6 +692,9 @@
         "flare_mask_not_applied",
         "reference_lit_coverage_not_evaluated"
       ],
+      "headline_status": "withheld",
+      "sol_unit": "nW cm-2 sr-1 * km2",
+      "mean_radiance_unit": "nW cm-2 sr-1",
       "lit_area_km2_gt_1": null,
       "lit_area_km2_gt_1_observed": 398.59346043579035,
       "lit_share_of_valid_gt_1": null,
@@ -639,6 +709,7 @@
       "period": "2026-10",
       "product": "VJ146A3",
       "layer": "NearNadir_Composite_Snow_Free",
+      "layer_role": "sensitivity",
       "level": "governorate",
       "iso3166_2": "SY-DY",
       "pcode_legacy": "SY09",
@@ -674,6 +745,9 @@
         "flare_mask_not_applied",
         "reference_lit_coverage_not_evaluated"
       ],
+      "headline_status": "withheld",
+      "sol_unit": "nW cm-2 sr-1 * km2",
+      "mean_radiance_unit": "nW cm-2 sr-1",
       "lit_area_km2_gt_1": null,
       "lit_area_km2_gt_1_observed": 33.97209085413446,
       "lit_share_of_valid_gt_1": null,
@@ -688,6 +762,7 @@
       "period": "2026-10",
       "product": "VJ146A3",
       "layer": "NearNadir_Composite_Snow_Free",
+      "layer_role": "sensitivity",
       "level": "governorate",
       "iso3166_2": "SY-TA",
       "pcode_legacy": "SY10",
@@ -723,6 +798,9 @@
         "flare_mask_not_applied",
         "reference_lit_coverage_not_evaluated"
       ],
+      "headline_status": "provisional_not_headline_eligible",
+      "sol_unit": "nW cm-2 sr-1 * km2",
+      "mean_radiance_unit": "nW cm-2 sr-1",
       "lit_area_km2_gt_1": 271.452325791051,
       "lit_area_km2_gt_1_observed": 271.452325791051,
       "lit_share_of_valid_gt_1": 0.16237733948393862,
@@ -737,6 +815,7 @@
       "period": "2026-10",
       "product": "VJ146A3",
       "layer": "NearNadir_Composite_Snow_Free",
+      "layer_role": "sensitivity",
       "level": "governorate",
       "iso3166_2": "SY-RA",
       "pcode_legacy": "SY11",
@@ -772,6 +851,9 @@
         "flare_mask_not_applied",
         "reference_lit_coverage_not_evaluated"
       ],
+      "headline_status": "withheld",
+      "sol_unit": "nW cm-2 sr-1 * km2",
+      "mean_radiance_unit": "nW cm-2 sr-1",
       "lit_area_km2_gt_1": null,
       "lit_area_km2_gt_1_observed": 102.4623377692367,
       "lit_share_of_valid_gt_1": null,
@@ -786,6 +868,7 @@
       "period": "2026-10",
       "product": "VJ146A3",
       "layer": "NearNadir_Composite_Snow_Free",
+      "layer_role": "sensitivity",
       "level": "governorate",
       "iso3166_2": "SY-DR",
       "pcode_legacy": "SY12",
@@ -821,6 +904,9 @@
         "flare_mask_not_applied",
         "reference_lit_coverage_not_evaluated"
       ],
+      "headline_status": "provisional_not_headline_eligible",
+      "sol_unit": "nW cm-2 sr-1 * km2",
+      "mean_radiance_unit": "nW cm-2 sr-1",
       "lit_area_km2_gt_1": 601.1026466886261,
       "lit_area_km2_gt_1_observed": 601.1026466886261,
       "lit_share_of_valid_gt_1": 0.1884996037984217,
@@ -835,6 +921,7 @@
       "period": "2026-10",
       "product": "VJ146A3",
       "layer": "NearNadir_Composite_Snow_Free",
+      "layer_role": "sensitivity",
       "level": "governorate",
       "iso3166_2": "SY-SU",
       "pcode_legacy": "SY13",
@@ -870,6 +957,9 @@
         "flare_mask_not_applied",
         "reference_lit_coverage_not_evaluated"
       ],
+      "headline_status": "provisional_not_headline_eligible",
+      "sol_unit": "nW cm-2 sr-1 * km2",
+      "mean_radiance_unit": "nW cm-2 sr-1",
       "lit_area_km2_gt_1": 107.69471267100273,
       "lit_area_km2_gt_1_observed": 107.69471267100273,
       "lit_share_of_valid_gt_1": 0.018004591358165338,
@@ -884,6 +974,7 @@
       "period": "2026-10",
       "product": "VJ146A3",
       "layer": "NearNadir_Composite_Snow_Free",
+      "layer_role": "sensitivity",
       "level": "governorate",
       "iso3166_2": "SY-QU",
       "pcode_legacy": "SY14",
@@ -919,6 +1010,9 @@
         "flare_mask_not_applied",
         "reference_lit_coverage_not_evaluated"
       ],
+      "headline_status": "withheld",
+      "sol_unit": "nW cm-2 sr-1 * km2",
+      "mean_radiance_unit": "nW cm-2 sr-1",
       "lit_area_km2_gt_1": null,
       "lit_area_km2_gt_1_observed": 279.8303738820715,
       "lit_share_of_valid_gt_1": null,

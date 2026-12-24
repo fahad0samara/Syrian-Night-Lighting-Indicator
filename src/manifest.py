@@ -21,6 +21,7 @@ Manifest schema (version 1)::
     {
       "schema_version": 1,
       "dataset": "syrian-night-lighting-indicator",
+      "derived_data_license": "Project aggregates/documentation: CC BY 4.0 ...",
       "generated_at": "2026-12-23T00:00:00+00:00",
       "file_count": 2,
       "total_bytes": 12345,
@@ -65,10 +66,56 @@ DATASET = "syrian-night-lighting-indicator"
 # series: its files stay in the manifest (hashes, guard) yet must
 # never be counted as main-series records/periods -- aggregating by
 # `period` alone over total_records double-counts a month that has
-# both layers (2026-10: 90 total records, only 60 main-series).
+# both layers. total_records also counts CSV+JSON copies of the
+# same rows separately; unique_*_records deduplicate them.
 # Duplicated from src/pipeline.py on purpose (standalone module).
 MAIN_LAYER = "AllAngle_Composite_Snow_Free"
 SENSITIVITY_LAYER = "NearNadir_Composite_Snow_Free"
+# Must match src/pipeline.py DERIVED_DATA_LICENSE verbatim (standalone
+# module, duplicated on purpose like the layer names above). The
+# manifest is a published output, so the derived-data licence travels
+# in it too, not only in latest.json.
+DERIVED_DATA_LICENSE = (
+    "Project aggregates/documentation: CC BY 4.0 (see "
+    "LICENSE-DATA.md), covering only the project's own contribution; "
+    "source data (NASA Black Marble with DOI in attribution, OGIM, "
+    "OCHA) remains under its providers' terms and must be "
+    "attributed alongside the project."
+)
+
+
+COVERAGE_SCOPE = (
+    "Manifest covers only the files listed under its root "
+    "(data/processed/monthly aggregates in the committed manifest). "
+    "site/data outputs and data/reference inputs are not hash-pinned "
+    "here; site/data is contract-checked by src/validate_outputs.py. "
+    "total_records/main_series_records count CSV and JSON copies of "
+    "the same rows separately; unique_*_records deduplicate them."
+)
+
+
+def _unique_record_counts(files) -> dict:
+    """Record counts deduplicating CSV/JSON copies of the same rows.
+
+    The same governorate rows are archived as both .csv and .json;
+    summing record_count over files double-counts them (90 file
+    entries for 45 unique rows in the 2026-10/11 tree). Group by
+    (period, layer, stem) and count each group once.
+    """
+    groups: dict = {}
+    for e in files:
+        if e.get("record_count") is None:
+            continue
+        stem = e["path"].rsplit(".", 1)[0]
+        key = (e.get("period"), e.get("layer"), stem)
+        role = e.get("layer_role") or series_role_for_path(e["path"])[1]
+        if key not in groups or e["record_count"] > groups[key][1]:
+            groups[key] = (role, e["record_count"])
+    by_role = {role: sum(c for r, c in groups.values() if r == role)
+               for role in ("main", "sensitivity", "other", "unknown")}
+    return {"unique_total_records": sum(c for _, c in groups.values()),
+            "unique_records_by_layer_role": by_role,
+            "unique_main_series_records": by_role["main"]}
 
 
 def series_role_for_path(rel_path: str) -> tuple[Optional[str], str]:
@@ -318,6 +365,7 @@ def build_manifest(
     manifest = {
         "schema_version": SCHEMA_VERSION,
         "dataset": dataset,
+        "derived_data_license": DERIVED_DATA_LICENSE,
         "generated_at": generated_at
         or datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "file_count": len(files),
@@ -337,6 +385,8 @@ def build_manifest(
         "main_series_periods": main_periods,
         "main_series_latest_period": (
             main_periods[-1] if main_periods else None),
+        **_unique_record_counts(files),
+        "coverage_scope": COVERAGE_SCOPE,
         "files": files,
     }
     _validate_manifest(manifest)
@@ -355,6 +405,15 @@ def _validate_manifest(manifest: object) -> dict:
         raise ManifestError(
             f"unsupported schema_version: {manifest.get('schema_version')!r} "
             f"(expected {SCHEMA_VERSION})"
+        )
+    # Fail closed: a published manifest without the derived-data
+    # licence (or with a different/truncated one) is rejected, so the
+    # licence cannot silently stop travelling with the aggregates.
+    if manifest.get("derived_data_license") != DERIVED_DATA_LICENSE:
+        raise ManifestError(
+            "manifest derived_data_license is missing or does not match "
+            "the project licence statement (LICENSE-DATA.md); rebuild "
+            "the manifest so the licence travels with the aggregates"
         )
     files = manifest.get("files")
     if not isinstance(files, list):
@@ -435,6 +494,15 @@ def _validate_manifest(manifest: object) -> dict:
     expected["main_series_periods"] = main_periods
     expected["main_series_latest_period"] = (
         main_periods[-1] if main_periods else None)
+    # Unique (deduplicated) counts, when present, must agree too; a
+    # pre-unique manifest without them still validates (guard compares
+    # it against a rebuilt candidate), but a wrong unique count fails.
+    expected.update(_unique_record_counts(files))
+    if "coverage_scope" in manifest and \
+            manifest["coverage_scope"] != COVERAGE_SCOPE:
+        raise ManifestError(
+            "manifest coverage_scope does not match the documented "
+            "scope; rebuild the manifest")
     for key, want in expected.items():
         if key in manifest and manifest[key] != want:
             raise ManifestError(

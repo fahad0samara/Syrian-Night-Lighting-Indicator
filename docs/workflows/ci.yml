@@ -1,9 +1,16 @@
-# Syrian Night Lighting Indicator — CI (template).
+# Syrian Night Lighting Indicator — CI (canonical source).
 #
-# This file lives in docs/workflows/ on purpose: it is NOT active yet.
-# Activation (owner/coordinator decision, see docs/testing.md): copy it to
-# .github/workflows/ci.yml once at least one real test exists under tests/.
-# Until then GitHub runs nothing and nothing is published by this file.
+# CI IS active: .github/workflows/ci.yml runs on push/pull_request.
+# This docs/workflows/ copy is the canonical source because the
+# GitHub App cannot write workflow files (403); the owner copies it
+# to .github/workflows/ci.yml through the web editor. KNOWN LAG
+# (verified 2026-12-24 against main 100773f): the live file still
+# lacks the "Validate published site/data outputs" step below and
+# still carries the old "template / NOT active yet" header, so the
+# headline/licence output contract is NOT yet guarded on every
+# push/PR -- only in the monthly-refresh workflow and locally.
+# Copying this file over the live one (owner, web editor) closes
+# that gap; until then docs/testing.md records the lag honestly.
 #
 # Guarantees of this workflow:
 #   * Free: standard ubuntu-latest runners only, no paid services, no

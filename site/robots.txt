@@ -1,0 +1,4 @@
+# Unpublished preview: do not index. Publication is the owner's
+# explicit decision; removing this file alone does not publish.
+User-agent: *
+Disallow: /

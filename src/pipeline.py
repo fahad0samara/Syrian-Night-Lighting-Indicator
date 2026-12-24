@@ -199,8 +199,8 @@ BOUNDARY_ATTRIBUTION = (
 )
 
 # NASA Black Marble acknowledgement + citation (LAADS DAAC requests both
-# when its data or derived results are published; the data are openly
-# shared without restriction on subsequent use or redistribution).
+# when its data or derived results are published; the data are used
+# subject to NASA/LAADS terms, with acknowledgement and citation).
 # Citations/DOIs verified 2026-12-23 against the LAADS DAAC product page
 # for VJ146A3 (ladsweb.modaps.eosdis.nasa.gov) and the Earthdata catalog
 # record for VNP46A3. Cite the product/version actually ingested; an
@@ -253,8 +253,8 @@ def nasa_attribution(product: str) -> dict[str, Any]:
             "version 2.0, obtained from the NASA Level 1 and Atmosphere "
             "Archive and Distribution System Distributed Active Archive "
             "Center (LAADS DAAC) via NASA Earthdata. LAADS DAAC data are "
-            "openly shared without restriction on subsequent use or "
-            "redistribution; acknowledgement and citation are requested. "
+            "used subject to NASA/LAADS terms, with acknowledgement "
+            "and citation. "
             "Governorate aggregation, indicator calculations and "
             "interpretation are by this project and are not NASA "
             "products. Acknowledgement does not imply NASA endorsement."
@@ -265,7 +265,7 @@ def nasa_attribution(product: str) -> dict[str, Any]:
         "doi": entry.get("doi"),
         "citation": entry.get("citation"),
         "terms": (
-            "Openly shared without restriction; acknowledgement and "
+            "Subject to NASA/LAADS terms; acknowledgement and "
             "citation requested"
         ),
     }
@@ -2748,6 +2748,15 @@ def _aggregate_impl(
                 if flare_mask is not None
                 else ["flare_mask_not_applied"]
             ) + ["reference_lit_coverage_not_evaluated"],
+            # Row-level label travels with every row (CSV included):
+            # status="ok" is coverage-only and must never be read as
+            # headline eligibility. sol null => withheld, never zero.
+            "headline_status": (
+                "withheld" if not publish
+                else "provisional_not_headline_eligible"
+            ),
+            "sol_unit": "nW cm-2 sr-1 * km2",
+            "mean_radiance_unit": "nW cm-2 sr-1",
         }
         for threshold in config.lit_thresholds:
             token = ("%g" % threshold).replace(".", "_")
@@ -2923,7 +2932,8 @@ def _ring_centroid(ring: Sequence[tuple[float, float]]) -> tuple[float, float]:
         cx += (x1 + x2) * cross
         cy += (y1 + y2) * cross
     if abs(area2) < 1e-12:
-        xs = [q[0] for q in pts]; ys = [q[1] for q in pts]
+        xs = [q[0] for q in pts]
+        ys = [q[1] for q in pts]
         return (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
     return cx / (3 * area2), cy / (3 * area2)
 
@@ -3033,6 +3043,11 @@ def _headline_fields(period: str, rows: Sequence[Mapping[str, Any]]) -> dict[str
             "flare_masked_sol_share": row.get("flare_masked_sol_share"),
             "headline_eligible": row.get("headline_eligible") is True,
             "headline_blockers": list(row.get("headline_blockers") or []),
+            "headline_status": row.get("headline_status") or (
+                "withheld" if row.get("sol") is None
+                else "headline_eligible"
+                if row.get("headline_eligible") is True
+                else "provisional_not_headline_eligible"),
         }
 
     return {
@@ -3049,7 +3064,13 @@ def _headline_fields(period: str, rows: Sequence[Mapping[str, Any]]) -> dict[str
         "headline_blockers); month is an alias of period; "
         "national.index_total/"
         "index_mean and governorates[].adm1_pcode/index_total/"
-        "index_mean are views of the same rows, defined here only",
+        "index_mean are views of the same rows, defined here only; "
+        "status is the coverage status only (ok = area-coverage gate "
+        "passed), never headline eligibility or publication approval; "
+        "coverage_share denominator is the post-flare-mask area when "
+        "flare_masked is true, not the full boundary area",
+        "index_unit": "nW cm-2 sr-1 * km2",
+        "mean_radiance_unit": "nW cm-2 sr-1",
         "national": view(national),
         "governorates": [view(r) for r in rows
                          if r.get("level") == "governorate"],
@@ -3164,12 +3185,31 @@ def write_site_data(
     # latest.json/geojson/cities backwards.
     latest_period = max(series_docs)
     latest_doc = series_docs[latest_period]
-    rows = list(latest_doc["rows"])
+
+    def _normalise_row(r):
+        # Prior-month documents written before headline_status /
+        # layer_role / units travelled per row are labelled on read,
+        # derived from the row itself -- never upgraded: a missing
+        # eligibility stays not-eligible, a null sol stays withheld.
+        r = dict(r)
+        r.setdefault("layer_role", layer_role(str(r.get("layer") or layer)))
+        r.setdefault("headline_status",
+                     "withheld" if r.get("sol") is None
+                     else "headline_eligible"
+                     if r.get("headline_eligible") is True
+                     else "provisional_not_headline_eligible")
+        r.setdefault("sol_unit", "nW cm-2 sr-1 * km2")
+        r.setdefault("mean_radiance_unit", "nW cm-2 sr-1")
+        return r
+
+    rows = [_normalise_row(r) for r in latest_doc["rows"]]
+    headline_top = _headline_fields(latest_period, rows)
     by_iso = {r["iso3166_2"]: r for r in rows}
     site_dir.mkdir(parents=True, exist_ok=True)
     latest = {
         **dict(latest_doc),
-        **_headline_fields(latest_period, rows),
+        **headline_top,
+        "rows": rows,
         "layer_role": layer_role(layer),
         "attribution": nasa_attribution(str(product)),
         "derived_data_license": DERIVED_DATA_LICENSE,
@@ -3192,6 +3232,7 @@ def write_site_data(
     for period in sorted(series_docs):
         doc = series_docs[period]
         for r in doc["rows"]:
+            r = _normalise_row(r)
             _attr = nasa_attribution(str(doc["product"]))
             series_rows.append({"period": doc["period"],
                                 "product": doc["product"],
@@ -3199,7 +3240,9 @@ def write_site_data(
                                 "source_citation": _attr["citation"],
                                 "layer": doc["layer"],
                                 "layer_role": layer_role(doc["layer"]),
-                                **r})
+                                **r,
+                                "derived_data_license":
+                                    DERIVED_DATA_LICENSE})
     _atomic_write_text(site_dir / "series.csv", _csv_text(series_rows))
     features = []
     cities = []
@@ -3224,6 +3267,13 @@ def write_site_data(
                     "flare_masked_area_share"),
                 "flare_masked_sol_share": row.get(
                     "flare_masked_sol_share"),
+                # The provisional label travels with the number into
+                # the GeoJSON too: status="ok" alone is coverage-only.
+                "headline_eligible":
+                    row.get("headline_eligible") is True,
+                "headline_blockers":
+                    list(row.get("headline_blockers") or []),
+                "headline_status": row.get("headline_status"),
             },
             "geometry": geometry,
         })
@@ -3238,6 +3288,9 @@ def write_site_data(
             "point_type": "governorate_label_point_centroid",
             "period": latest_period,
             "sol": row.get("sol"), "status": row.get("status"),
+            "headline_eligible": row.get("headline_eligible") is True,
+            "headline_blockers": list(row.get("headline_blockers") or []),
+            "headline_status": row.get("headline_status"),
         })
     _atomic_write_text(site_dir / "governorates.geojson", json.dumps({
         "type": "FeatureCollection", "generated_at": generated_at,
@@ -3248,12 +3301,23 @@ def write_site_data(
         + nasa_attribution(str(product))["acknowledgement"] + " "
         + (nasa_attribution(str(product))["citation"] or ""),
         "source_attribution": nasa_attribution(str(product)),
+        "derived_data_license": DERIVED_DATA_LICENSE,
+        "headline_eligible": headline_top["headline_eligible"],
+        "headline_blockers": headline_top["headline_blockers"],
+        "headline_status": headline_top["headline_status"],
+        "sol_unit": "nW cm-2 sr-1 * km2",
+        "mean_radiance_unit": "nW cm-2 sr-1",
         "features": features}, ensure_ascii=False) + "\n")
     _atomic_write_text(site_dir / "cities.json", json.dumps({
         "generated_at": generated_at, "period": latest_period,
         "product": product, "layer": layer,
         "layer_role": layer_role(layer),
         "attribution": nasa_attribution(str(product)),
+        "derived_data_license": DERIVED_DATA_LICENSE,
+        "headline_eligible": headline_top["headline_eligible"],
+        "headline_blockers": headline_top["headline_blockers"],
+        "headline_status": headline_top["headline_status"],
+        "sol_unit": "nW cm-2 sr-1 * km2",
         "note": "Governorate label points (largest-ring centroids) for "
         "map labelling; not city locations or city measurements.",
         "cities": cities}, ensure_ascii=False, indent=2) + "\n")
@@ -3650,6 +3714,7 @@ def run_monthly(
         "layer_role": layer_role(config.layer),
         "generated_at": generated_at,
         "attribution": nasa_attribution(config.product),
+        "derived_data_license": DERIVED_DATA_LICENSE,
         "pipeline_version": PIPELINE_VERSION,
         "pipeline_code_sha256": input_fingerprint["pipeline_code_sha256"],
         "input_fingerprint": input_fingerprint,
@@ -3702,12 +3767,15 @@ def run_monthly(
         "flare_masked": True,
         "flare_mask": flare_summary,
         "attribution": nasa_attribution(config.product),
+        "derived_data_license": DERIVED_DATA_LICENSE,
         **_headline_fields(period, rows),
         "method_summary": method["sol_definition"],
         "provenance_file": paths["provenance"].name,
         "rows": rows,
     }
-    _atomic_write_text(paths["csv"], _csv_text(rows))
+    _atomic_write_text(paths["csv"], _csv_text([
+        {**r, "derived_data_license": DERIVED_DATA_LICENSE} for r in rows
+    ]))
     _atomic_write_text(
         paths["json"],
         json.dumps(aggregates_doc, ensure_ascii=False, indent=2) + "\n",
@@ -3724,6 +3792,7 @@ def run_monthly(
         "layer": config.layer,
         "layer_role": layer_role(config.layer),
         "generated_at": generated_at,
+        "derived_data_license": DERIVED_DATA_LICENSE,
         "input_fingerprint": input_fingerprint,
         "files": [
             {

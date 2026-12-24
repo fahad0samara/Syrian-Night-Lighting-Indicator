@@ -31,13 +31,37 @@ disagree with the row all fail. (2026-10/11 published index with
 headline_eligible=false and no label: that is the regression this
 rule exists to catch.)
 
+Derived-licence rule: every published site output carries
+``derived_data_license`` -- latest.json, governorates.geojson and
+cities.json as a top-level field, series.csv as a column on every
+row -- with the exact project licence statement. Absence (the old
+latest.json-only propagation) or a different/truncated statement
+fails, so the CC BY scope cannot detach from a downloaded file.
+
+Headline-travel rule: the provisional label must travel with the
+number into every downloadable output -- cities.json and
+governorates.geojson (top level and per city/feature) and every
+series.csv row carry headline_eligible/headline_blockers/
+headline_status agreeing with latest.json / the row itself, plus
+sol/mean units. status="ok" is coverage-only and never suffices.
+When run inside the repo tree (site/data with ../../data/processed
+present), the monthly processed aggregates and data/manifest.json
+are checked too: layer_role in each file's own metadata (NearNadir
+must identify itself as sensitivity), top-level headline fields on
+governorates.json, derived_data_license everywhere, and manifest
+unique-record counts/scope.
+
 Masked-zero rule: flare_masked_sol_observed == 0.0 with valid masked
 area > 0 is exact-zero radiance data and must carry
 flare_masked_sol_zero_valid=true; no valid masked area must be null,
 never 0.0.
 """
 from __future__ import annotations
-import csv, json, re, sys
+
+import csv
+import json
+import re
+import sys
 from pathlib import Path
 
 SITE_FILES = ("latest.json", "series.csv", "governorates.geojson", "cities.json")
@@ -47,6 +71,15 @@ PERIOD_RE = re.compile(r"\d{4}-(0[1-9]|1[0-2])")
 # not import the pipeline it is checking.
 MAIN_LAYER = "AllAngle_Composite_Snow_Free"
 SENSITIVITY_LAYER = "NearNadir_Composite_Snow_Free"
+# Must match src/pipeline.py DERIVED_DATA_LICENSE verbatim. Duplicated
+# on purpose, like the layer names: standalone contract check.
+DERIVED_DATA_LICENSE = (
+    "Project aggregates/documentation: CC BY 4.0 (see "
+    "LICENSE-DATA.md), covering only the project's own contribution; "
+    "source data (NASA Black Marble with DOI in attribution, OGIM, "
+    "OCHA) remains under its providers' terms and must be "
+    "attributed alongside the project."
+)
 
 def validate(site_dir: Path) -> list[str]:
     errors: list[str] = []
@@ -64,6 +97,88 @@ def validate(site_dir: Path) -> list[str]:
             series = list(csv.DictReader(fh))
     except Exception as exc:  # noqa: BLE001 - report as validation error
         return [f"unreadable output: {exc}"]
+    # --- derived-data licence on every published output ---
+    for name, doc in (("latest.json", latest),
+                      ("governorates.geojson", geo),
+                      ("cities.json", cities)):
+        if doc.get("derived_data_license") != DERIVED_DATA_LICENSE:
+            errors.append(
+                f"{name} derived_data_license is missing or does not "
+                "match the project licence statement (LICENSE-DATA.md); "
+                "the licence must travel with every published output, "
+                "not latest.json alone")
+    if series and any(
+            r.get("derived_data_license") != DERIVED_DATA_LICENSE
+            for r in series):
+        errors.append(
+            "series.csv derived_data_license column is missing or a "
+            "row carries a different licence statement; every series "
+            "row must carry the project licence (LICENSE-DATA.md)")
+    # --- headline label + units travel to cities/geojson/series ---
+    def _expected_status(sol, eligible):
+        return ("withheld" if sol is None
+                else "headline_eligible" if eligible is True
+                else "provisional_not_headline_eligible")
+    for name, doc in (("cities.json", cities),
+                      ("governorates.geojson", geo)):
+        for field in ("headline_eligible", "headline_blockers",
+                      "headline_status"):
+            if doc.get(field) != latest.get(field):
+                errors.append(
+                    f"{name} {field} {doc.get(field)!r} != latest.json "
+                    f"{latest.get(field)!r}; the provisional/headline "
+                    "label must travel with the number")
+        if doc.get("sol_unit") != "nW cm-2 sr-1 * km2":
+            errors.append(f"{name} sol_unit missing or wrong: "
+                          f"{doc.get('sol_unit')!r}")
+    if geo.get("mean_radiance_unit") != "nW cm-2 sr-1":
+        errors.append("governorates.geojson mean_radiance_unit "
+                      "missing or wrong")
+    if latest.get("index_unit") != "nW cm-2 sr-1 * km2" or \
+            latest.get("mean_radiance_unit") != "nW cm-2 sr-1":
+        errors.append("latest.json index_unit/mean_radiance_unit "
+                      "missing or wrong")
+    for entry in cities.get("cities") or []:
+        if entry.get("headline_status") != _expected_status(
+                entry.get("sol"), entry.get("headline_eligible")) or \
+                not isinstance(entry.get("headline_eligible"), bool) or \
+                not isinstance(entry.get("headline_blockers"), list):
+            errors.append(
+                f"cities.json {entry.get('iso3166_2')} headline "
+                "fields missing/inconsistent; status=ok alone must "
+                "never carry the number")
+            break
+    for feature in geo.get("features") or []:
+        props = feature.get("properties") or {}
+        if props.get("headline_status") != _expected_status(
+                props.get("sol"), props.get("headline_eligible")) or \
+                not isinstance(props.get("headline_eligible"), bool) or \
+                not isinstance(props.get("headline_blockers"), list):
+            errors.append(
+                f"governorates.geojson {props.get('iso3166_2')} "
+                "headline fields missing/inconsistent")
+            break
+    for row in latest.get("rows") or []:
+        if row.get("headline_status") != _expected_status(
+                row.get("sol"), row.get("headline_eligible")):
+            errors.append(
+                f"latest.json row {row.get('iso3166_2')} "
+                "headline_status missing/inconsistent")
+            break
+    if series:
+        for r in series:
+            sol = r.get("sol")
+            eligible = r.get("headline_eligible") == "True"
+            want = _expected_status(
+                None if sol in (None, "") else sol, eligible)
+            if r.get("headline_status") != want or \
+                    r.get("sol_unit") != "nW cm-2 sr-1 * km2" or \
+                    r.get("mean_radiance_unit") != "nW cm-2 sr-1":
+                errors.append(
+                    "series.csv headline_status/sol_unit/"
+                    "mean_radiance_unit missing or inconsistent on "
+                    f"row {r.get('period')}/{r.get('iso3166_2')}")
+                break
     period = latest.get("period")
     if not (isinstance(period, str) and PERIOD_RE.fullmatch(period)):
         errors.append(f"period must be YYYY-MM, got {period!r}")
@@ -153,7 +268,8 @@ def validate(site_dir: Path) -> list[str]:
         for g, r in zip(govs, gov_rows):
             if g.get("adm1_pcode") != r.get("pcode_legacy"):
                 errors.append(f"governorate adm1_pcode mismatch {g.get('adm1_pcode')!r}")
-            if g.get("index_total") != r.get("sol") or g.get("index_mean") != r.get("mean_radiance"):
+            if g.get("index_total") != r.get("sol") or \
+                    g.get("index_mean") != r.get("mean_radiance"):
                 errors.append(f"governorate {g.get('adm1_pcode')} index mismatch")
     if len(geo.get("features") or []) != 14:
         errors.append("governorates.geojson must have 14 features")
@@ -176,7 +292,9 @@ def validate(site_dir: Path) -> list[str]:
         if doc.get("layer") not in (None, MAIN_LAYER):
             errors.append(f"{name} layer {doc.get('layer')!r} != main layer {MAIN_LAYER!r}")
         if doc.get("product") not in (None, latest.get("product")):
-            errors.append(f"{name} product {doc.get('product')!r} != latest product {latest.get('product')!r}")
+            errors.append(
+                f"{name} product {doc.get('product')!r} != latest "
+                f"product {latest.get('product')!r}")
     for feature in geo.get("features") or []:
         props = feature.get("properties") or {}
         if props.get("period") not in (None, period):
@@ -266,6 +384,101 @@ def validate(site_dir: Path) -> list[str]:
                 errors.append(
                     "flare_masked=true but flare reference "
                     "sha256/site_count missing from flare_mask block")
+    errors.extend(_validate_processed(site_dir))
+    return errors
+
+
+def _validate_processed(site_dir: Path) -> list[str]:
+    """Monthly processed aggregates + manifest, when in the repo tree.
+
+    site/data -> ../../data/processed/monthly + ../../data/manifest.json.
+    Absent (temp fixture dirs, downloaded site/data alone) => no-op, so
+    the site contract above still stands on its own.
+    """
+    errors: list[str] = []
+    monthly = site_dir.parent.parent / "data" / "processed" / "monthly"
+    if not monthly.is_dir():
+        return errors
+    role_of = {MAIN_LAYER: "main", SENSITIVITY_LAYER: "sensitivity"}
+    for path in sorted(monthly.glob("*.json")):
+        try:
+            doc = json.loads(path.read_text(encoding="utf-8"))
+        except Exception as exc:  # noqa: BLE001
+            errors.append(f"{path.name} unreadable: {exc}")
+            continue
+        layer = doc.get("layer")
+        if layer in role_of and doc.get("layer_role") != role_of[layer]:
+            errors.append(
+                f"{path.name} layer_role {doc.get('layer_role')!r} != "
+                f"{role_of[layer]!r}; each file must identify its own "
+                "series (NearNadir is sensitivity, never the headline)")
+        if doc.get("derived_data_license") != DERIVED_DATA_LICENSE:
+            errors.append(f"{path.name} derived_data_license missing "
+                          "or mismatched")
+        if path.name.endswith("_governorates.json"):
+            rows = doc.get("rows") or []
+            national = next((r for r in rows
+                             if r.get("level") == "national"), None)
+            if national is not None:
+                want_status = (
+                    "withheld" if doc.get("index") is None
+                    else "headline_eligible"
+                    if national.get("headline_eligible") is True
+                    else "provisional_not_headline_eligible")
+                if doc.get("headline_eligible") is not \
+                        (national.get("headline_eligible") is True) or \
+                        doc.get("headline_status") != want_status or \
+                        list(doc.get("headline_blockers") or []) != \
+                        list(national.get("headline_blockers") or []):
+                    errors.append(
+                        f"{path.name} top-level headline fields "
+                        "missing/inconsistent with its national row; "
+                        "the provisional label must travel with index")
+            for r in rows:
+                want = ("withheld" if r.get("sol") is None
+                        else "headline_eligible"
+                        if r.get("headline_eligible") is True
+                        else "provisional_not_headline_eligible")
+                if r.get("headline_status") != want or \
+                        r.get("layer_role") != role_of.get(layer):
+                    errors.append(
+                        f"{path.name} row {r.get('iso3166_2')} "
+                        "headline_status/layer_role missing or wrong")
+                    break
+    for path in sorted(monthly.glob("*.csv")):
+        with path.open(newline="", encoding="utf-8") as fh:
+            rows = list(csv.DictReader(fh))
+        layer = rows[0].get("layer") if rows else None
+        for r in rows:
+            want = ("withheld" if r.get("sol") in (None, "")
+                    else "headline_eligible"
+                    if r.get("headline_eligible") == "True"
+                    else "provisional_not_headline_eligible")
+            if r.get("headline_status") != want or \
+                    r.get("layer_role") != role_of.get(layer) or \
+                    r.get("derived_data_license") != DERIVED_DATA_LICENSE:
+                errors.append(
+                    f"{path.name} headline_status/layer_role/"
+                    "derived_data_license missing or wrong on a row")
+                break
+    manifest_path = site_dir.parent.parent / "data" / "manifest.json"
+    if manifest_path.is_file():
+        try:
+            manifest = json.loads(
+                manifest_path.read_text(encoding="utf-8"))
+        except Exception as exc:  # noqa: BLE001
+            errors.append(f"data/manifest.json unreadable: {exc}")
+            return errors
+        if manifest.get("derived_data_license") != DERIVED_DATA_LICENSE:
+            errors.append("data/manifest.json derived_data_license "
+                          "missing or mismatched")
+        for field in ("unique_total_records",
+                      "unique_main_series_records", "coverage_scope"):
+            if field not in manifest:
+                errors.append(
+                    f"data/manifest.json {field} missing; total_records "
+                    "counts CSV+JSON copies separately and must not be "
+                    "read as the unique series size")
     return errors
 
 def main(argv=None) -> int:
@@ -276,7 +489,8 @@ def main(argv=None) -> int:
             print(f"::error::Validate outputs: {e}")
         return 1
     latest = json.loads((site_dir / "latest.json").read_text(encoding="utf-8"))
-    print(f"outputs valid: period={latest['period']} month={latest['month']} index={latest['index']}")
+    print(f"outputs valid: period={latest['period']} "
+          f"month={latest['month']} index={latest['index']}")
     return 0
 
 if __name__ == "__main__":

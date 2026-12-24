@@ -6,6 +6,7 @@
   "layer": "AllAngle_Composite_Snow_Free",
   "layer_role": "main",
   "generated_at": "2026-12-23T19:57:28Z",
+  "derived_data_license": "Project aggregates/documentation: CC BY 4.0 (see LICENSE-DATA.md), covering only the project's own contribution; source data (NASA Black Marble with DOI in attribution, OGIM, OCHA) remains under its providers' terms and must be attributed alongside the project.",
   "input_fingerprint": {
     "period": "2026-11",
     "product": "VJ146A3",
@@ -53,18 +54,18 @@
   "files": [
     {
       "path": "monthly/2026-11_VJ146A3_AllAngle_Composite_Snow_Free_governorates.csv",
-      "sha256": "bf7a4eafca4a8e38fd70e9d5ea8d0b687a7a07937acfbd5523bfcc86a435f393",
-      "size_bytes": 11491
+      "sha256": "3229479d851935c5e0d896532aa430ea489352fe8a19605a357b227f8daf1cdd",
+      "size_bytes": 16522
     },
     {
       "path": "monthly/2026-11_VJ146A3_AllAngle_Composite_Snow_Free_governorates.json",
-      "sha256": "d859996dfcbd67b22c9a113a3c1932a748afd222229133ea81ea37e557824e8c",
-      "size_bytes": 86751
+      "sha256": "9fd4b0f676d3f6b8f715ec42b74641b777eabb1104ba9f5df3aae0631fd96bab",
+      "size_bytes": 90736
     },
     {
       "path": "monthly/2026-11_VJ146A3_AllAngle_Composite_Snow_Free_provenance.json",
-      "sha256": "99bdd116b27a43d06f14a33590bcee3359dd024d8f9c6d3b2813a6c06066eabb",
-      "size_bytes": 63396
+      "sha256": "e3177c6ea2da7c3365b7732175ef1f79b760c07cabbad6dc36516e59e0f9e014",
+      "size_bytes": 63635
     }
   ],
   "raw_granules": [
