@@ -60,6 +60,26 @@ from typing import Iterable, Mapping, Optional, Sequence
 
 SCHEMA_VERSION = 1
 DATASET = "syrian-night-lighting-indicator"
+# Series identity: the manifest archives every layer on disk, but only
+# the main layer is the published series. NearNadir is the sensitivity
+# series: its files stay in the manifest (hashes, guard) yet must
+# never be counted as main-series records/periods -- aggregating by
+# `period` alone over total_records double-counts a month that has
+# both layers (2026-10: 90 total records, only 60 main-series).
+# Duplicated from src/pipeline.py on purpose (standalone module).
+MAIN_LAYER = "AllAngle_Composite_Snow_Free"
+SENSITIVITY_LAYER = "NearNadir_Composite_Snow_Free"
+
+
+def series_role_for_path(rel_path: str) -> tuple[Optional[str], str]:
+    """(layer, role) for a manifest path: main/sensitivity/other/unknown."""
+    if MAIN_LAYER in rel_path:
+        return MAIN_LAYER, "main"
+    if SENSITIVITY_LAYER in rel_path:
+        return SENSITIVITY_LAYER, "sensitivity"
+    if "_Composite_" in rel_path:
+        return None, "other"
+    return None, "unknown"
 
 _CHUNK_BYTES = 1024 * 1024
 _PERIOD_RE = re.compile(r"(?<!\d)(20\d{2})[-_](0[1-9]|1[0-2])(?!\d)")
@@ -277,6 +297,11 @@ def build_manifest(
         record_count = _record_count(resolved)
         if record_count is not None:
             entry["record_count"] = record_count
+        layer, role = series_role_for_path(rel)
+        if layer is not None:
+            entry["layer"] = layer
+        entry["layer_role"] = role
+        entry["in_main_series"] = role == "main"
         metadata = _validate_metadata(metadata_by_path.get(rel, {}), rel)
         period = metadata.pop("period", None) or extract_period(rel)
         if period:
@@ -288,6 +313,8 @@ def build_manifest(
     files = [entries[rel] for rel in sorted(entries)]
     periods = sorted({e["period"] for e in files if "period" in e})
     known_counts = [e["record_count"] for e in files if "record_count" in e]
+    main_files = [e for e in files if e["layer_role"] == "main"]
+    main_periods = sorted({e["period"] for e in main_files if "period" in e})
     manifest = {
         "schema_version": SCHEMA_VERSION,
         "dataset": dataset,
@@ -295,9 +322,21 @@ def build_manifest(
         or datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "file_count": len(files),
         "total_bytes": sum(e["size_bytes"] for e in files),
+        # total_records counts every archived layer; the per-role
+        # counts below are the ones a series consumer must use.
         "total_records": sum(known_counts) if known_counts else None,
+        "records_by_layer_role": {
+            role: sum(e["record_count"] for e in files
+                      if e["layer_role"] == role and "record_count" in e)
+            for role in ("main", "sensitivity", "other", "unknown")
+        },
+        "main_series_records": sum(
+            e["record_count"] for e in main_files if "record_count" in e),
         "periods": periods,
         "latest_period": periods[-1] if periods else None,
+        "main_series_periods": main_periods,
+        "main_series_latest_period": (
+            main_periods[-1] if main_periods else None),
         "files": files,
     }
     _validate_manifest(manifest)
@@ -348,6 +387,21 @@ def _validate_manifest(manifest: object) -> dict:
             not isinstance(period, str) or not _PERIOD_VALUE_RE.match(period)
         ):
             raise ManifestError(f"{rel}: period must be YYYY-MM, got {period!r}")
+        layer, role = series_role_for_path(rel)
+        if "layer_role" in entry and entry["layer_role"] != role:
+            raise ManifestError(
+                f"{rel}: layer_role {entry['layer_role']!r} != {role!r} "
+                "implied by its path; sensitivity files must not be "
+                "labelled as the main series")
+        if "layer" in entry and entry["layer"] != layer:
+            raise ManifestError(
+                f"{rel}: layer {entry['layer']!r} != {layer!r} "
+                "implied by its path")
+        if "in_main_series" in entry and entry["in_main_series"] is not (
+                role == "main"):
+            raise ManifestError(
+                f"{rel}: in_main_series {entry['in_main_series']!r} "
+                f"disagrees with layer_role {role!r}")
         metadata = entry.get("metadata")
         if metadata is not None:
             if not isinstance(metadata, dict):
@@ -366,6 +420,21 @@ def _validate_manifest(manifest: object) -> dict:
     }
     known = [e["record_count"] for e in files if e.get("record_count") is not None]
     expected["total_records"] = sum(known) if known else None
+    # Role is derived from the path, so even a pre-role manifest's
+    # summary (when present) is checked against the true split.
+    roles = {e["path"]: series_role_for_path(e["path"])[1] for e in files}
+    expected["records_by_layer_role"] = {
+        role: sum(e["record_count"] for e in files
+                  if roles[e["path"]] == role
+                  and e.get("record_count") is not None)
+        for role in ("main", "sensitivity", "other", "unknown")
+    }
+    expected["main_series_records"] = expected["records_by_layer_role"]["main"]
+    main_periods = sorted({e["period"] for e in files
+                           if e.get("period") and roles[e["path"]] == "main"})
+    expected["main_series_periods"] = main_periods
+    expected["main_series_latest_period"] = (
+        main_periods[-1] if main_periods else None)
     for key, want in expected.items():
         if key in manifest and manifest[key] != want:
             raise ManifestError(
