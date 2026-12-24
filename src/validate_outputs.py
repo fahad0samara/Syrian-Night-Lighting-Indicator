@@ -20,6 +20,21 @@ flare_masked (mixing masked and unmasked months would bake the mask
 change into the trend), latest/rows/geojson must agree with it, and
 a flare_masked=true latest must carry the flare_mask block with the
 5 km primary radius and {1.4, 2.5, 5, 10} km sensitivity.
+
+Headline-gate rule: publishing `index` (non-null) while the national
+row is not headline_eligible is allowed ONLY as an explicitly
+labelled provisional aggregate -- latest.headline_status must be
+"provisional_not_headline_eligible" with the row's headline_blockers
+carried at top level. An unlabelled non-eligible index, a
+"headline_eligible" label on a non-eligible row, or blockers that
+disagree with the row all fail. (2026-10/11 published index with
+headline_eligible=false and no label: that is the regression this
+rule exists to catch.)
+
+Masked-zero rule: flare_masked_sol_observed == 0.0 with valid masked
+area > 0 is exact-zero radiance data and must carry
+flare_masked_sol_zero_valid=true; no valid masked area must be null,
+never 0.0.
 """
 from __future__ import annotations
 import csv, json, re, sys
@@ -73,6 +88,64 @@ def validate(site_dir: Path) -> list[str]:
             errors.append("national.index_total != national sol")
         if nat.get("index_mean") != national.get("mean_radiance"):
             errors.append("national.index_mean != national mean_radiance")
+    # --- headline gate: no unlabelled non-eligible index ---
+    if national is not None:
+        eligible = national.get("headline_eligible") is True
+        blockers = national.get("headline_blockers") or []
+        status = latest.get("headline_status")
+        if latest.get("headline_eligible") is not eligible:
+            errors.append(
+                f"latest headline_eligible {latest.get('headline_eligible')!r} "
+                f"!= national row headline_eligible {eligible!r}")
+        if list(latest.get("headline_blockers") or []) != list(blockers) and not (
+                not eligible and not blockers
+                and latest.get("headline_blockers")):
+            errors.append(
+                "latest headline_blockers "
+                f"{latest.get('headline_blockers')!r} != national row "
+                f"headline_blockers {blockers!r}")
+        if latest.get("index") is None:
+            if status != "withheld":
+                errors.append(
+                    f"index is null but headline_status {status!r} "
+                    "!= 'withheld'")
+        elif eligible:
+            if status != "headline_eligible" or blockers:
+                errors.append(
+                    "index published as headline_eligible but "
+                    f"headline_status={status!r} blockers={blockers!r}")
+        elif status != "provisional_not_headline_eligible":
+            errors.append(
+                "index published while national headline_eligible is "
+                f"not true (blockers={blockers!r}) without "
+                "headline_status='provisional_not_headline_eligible'; "
+                "a non-eligible number must be withheld or labelled "
+                "provisional, never presented as the headline")
+        elif not (latest.get("headline_blockers") or blockers):
+            errors.append(
+                "provisional index without headline_blockers: the "
+                "reason it is not headline-eligible must be stated")
+    # --- masked-zero semantics on every latest row ---
+    for row in rows:
+        valid_masked = row.get("flare_masked_valid_area_km2")
+        masked_sol = row.get("flare_masked_sol_observed")
+        if valid_masked is None:
+            continue
+        if valid_masked > 0 and masked_sol == 0.0:
+            if row.get("flare_masked_sol_zero_valid") is not True:
+                errors.append(
+                    f"{row.get('name_en')}: flare_masked_sol_observed "
+                    "is exactly 0.0 with valid masked area "
+                    f"{valid_masked} km2 but "
+                    "flare_masked_sol_zero_valid is not true; exact "
+                    "zero must be flagged as data, not read as missing")
+                break
+        if valid_masked == 0 and masked_sol is not None:
+            errors.append(
+                f"{row.get('name_en')}: no valid masked area but "
+                f"flare_masked_sol_observed={masked_sol!r} (must be "
+                "null, never 0.0)")
+            break
     govs = latest.get("governorates")
     if not isinstance(govs, list) or len(govs) != 14:
         errors.append("governorates must list 14")

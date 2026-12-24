@@ -1,10 +1,11 @@
 # الاختبارات وCI — مؤشر الإضاءة الليلية في سوريا
 
-> **الحالة:** هيكل اختبارات وCI؛ ملف CI موجود على GitHub
-> (`.github/workflows/ci.yml`، تحقق 2026-12-23)، ولا
-> قياسات منشورة. ملف الـworkflow موجود كقالب في
-> [`docs/workflows/ci.yml`](workflows/ci.yml) ولا يعمل حتى يُنسخ إلى
-> `.github/workflows/ci.yml` بقرار صاحب المشروع/المنسّق (انظر «تفعيل CI»).
+> **الحالة (تحقق 2026-12-23، `ce6580e`):** CI مفعّل على GitHub —
+> نُسخ قالب [`docs/workflows/ci.yml`](workflows/ci.yml) حرفياً إلى
+> `.github/workflows/ci.yml`، فصار يعمل عند `push`/`pull_request`/
+> التشغيل اليدوي. ترويسة الملف الحيّ صُحّحت لتصفه مفعّلاً، وأُضيفت خطوة
+> `validate_outputs` على مخرجات `site/data` المنشورة (بوابة العنوان
+> الرئيسي ووسم «مجمّع مؤقت غير عنواني» ضمن فحصها).
 
 ## المبادئ
 
@@ -148,7 +149,7 @@ def _no_network(request, monkeypatch):
 
 ## CI — ما يفعله وكيف يُفعَّل
 
-القالب في `docs/workflows/ci.yml`: عند `push`/`pull_request`/تشغيل
+الملف الحيّ `.github/workflows/ci.yml` (نسخة حرفية من قالب `docs/workflows/ci.yml` منذ `ce6580e`): عند `push`/`pull_request`/تشغيل
 يدوي، على `ubuntu-latest` المجاني لمستودع عام (دقائق مجانية للمستودع
 الخاص أيضاً ضمن الحصة)، Python ‏3.11 و3.12، مهلة 10 دقائق، وإلغاء
 التشغيلات القديمة لنفس الفرع. الخطوات: تثبيت pytest فقط، تحقق أن

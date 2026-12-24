@@ -1051,7 +1051,12 @@
   },
   "month": "2026-11",
   "index": 67383.69552005452,
-  "index_definition": "national SOL (area-weighted radiance index, nW cm-2 sr-1 * km2); null when withheld by coverage gates; month is an alias of period; national.index_total/index_mean and governorates[].adm1_pcode/index_total/index_mean are views of the same rows, defined here only",
+  "headline_eligible": false,
+  "headline_blockers": [
+    "reference_lit_coverage_not_evaluated"
+  ],
+  "headline_status": "provisional_not_headline_eligible",
+  "index_definition": "national SOL (area-weighted radiance index, nW cm-2 sr-1 * km2); null when withheld by coverage gates; when headline_status is provisional_not_headline_eligible the index is a provisional aggregate and must not be cited as the headline (see headline_blockers); month is an alias of period; national.index_total/index_mean and governorates[].adm1_pcode/index_total/index_mean are views of the same rows, defined here only",
   "national": {
     "adm1_pcode": null,
     "iso3166_2": "SY",
@@ -1065,7 +1070,11 @@
     "flare_masked": true,
     "flare_mask_radius_km": 5.0,
     "flare_masked_area_share": 0.032183927221603806,
-    "flare_masked_sol_share": 0.24524353124497106
+    "flare_masked_sol_share": 0.24524353124497106,
+    "headline_eligible": false,
+    "headline_blockers": [
+      "reference_lit_coverage_not_evaluated"
+    ]
   },
   "governorates": [
     {
@@ -1081,7 +1090,11 @@
       "flare_masked": true,
       "flare_mask_radius_km": 5.0,
       "flare_masked_area_share": 0.0,
-      "flare_masked_sol_share": 0.0
+      "flare_masked_sol_share": 0.0,
+      "headline_eligible": false,
+      "headline_blockers": [
+        "reference_lit_coverage_not_evaluated"
+      ]
     },
     {
       "adm1_pcode": "SY02",
@@ -1096,7 +1109,11 @@
       "flare_masked": true,
       "flare_mask_radius_km": 5.0,
       "flare_masked_area_share": 0.021316354085946343,
-      "flare_masked_sol_share": 0.0164319214788538
+      "flare_masked_sol_share": 0.0164319214788538,
+      "headline_eligible": false,
+      "headline_blockers": [
+        "reference_lit_coverage_not_evaluated"
+      ]
     },
     {
       "adm1_pcode": "SY03",
@@ -1111,7 +1128,11 @@
       "flare_masked": true,
       "flare_mask_radius_km": 5.0,
       "flare_masked_area_share": 0.0,
-      "flare_masked_sol_share": 0.0
+      "flare_masked_sol_share": 0.0,
+      "headline_eligible": false,
+      "headline_blockers": [
+        "reference_lit_coverage_not_evaluated"
+      ]
     },
     {
       "adm1_pcode": "SY04",
@@ -1126,7 +1147,11 @@
       "flare_masked": true,
       "flare_mask_radius_km": 5.0,
       "flare_masked_area_share": 0.032494536610096415,
-      "flare_masked_sol_share": 0.3370980223537128
+      "flare_masked_sol_share": 0.3370980223537128,
+      "headline_eligible": false,
+      "headline_blockers": [
+        "reference_lit_coverage_not_evaluated"
+      ]
     },
     {
       "adm1_pcode": "SY05",
@@ -1141,7 +1166,11 @@
       "flare_masked": true,
       "flare_mask_radius_km": 5.0,
       "flare_masked_area_share": 0.006566745779987978,
-      "flare_masked_sol_share": 0.0027739438160976487
+      "flare_masked_sol_share": 0.0027739438160976487,
+      "headline_eligible": false,
+      "headline_blockers": [
+        "reference_lit_coverage_not_evaluated"
+      ]
     },
     {
       "adm1_pcode": "SY06",
@@ -1156,7 +1185,11 @@
       "flare_masked": true,
       "flare_mask_radius_km": 5.0,
       "flare_masked_area_share": 0.0,
-      "flare_masked_sol_share": 0.0
+      "flare_masked_sol_share": 0.0,
+      "headline_eligible": false,
+      "headline_blockers": [
+        "reference_lit_coverage_not_evaluated"
+      ]
     },
     {
       "adm1_pcode": "SY07",
@@ -1171,7 +1204,11 @@
       "flare_masked": true,
       "flare_mask_radius_km": 5.0,
       "flare_masked_area_share": 0.0,
-      "flare_masked_sol_share": 0.0
+      "flare_masked_sol_share": 0.0,
+      "headline_eligible": false,
+      "headline_blockers": [
+        "reference_lit_coverage_not_evaluated"
+      ]
     },
     {
       "adm1_pcode": "SY08",
@@ -1186,7 +1223,11 @@
       "flare_masked": true,
       "flare_mask_radius_km": 5.0,
       "flare_masked_area_share": 0.09755431129143402,
-      "flare_masked_sol_share": 0.7833371042918286
+      "flare_masked_sol_share": 0.7833371042918286,
+      "headline_eligible": false,
+      "headline_blockers": [
+        "reference_lit_coverage_not_evaluated"
+      ]
     },
     {
       "adm1_pcode": "SY09",
@@ -1201,7 +1242,11 @@
       "flare_masked": true,
       "flare_mask_radius_km": 5.0,
       "flare_masked_area_share": 0.07043250096798696,
-      "flare_masked_sol_share": 0.7375882506008832
+      "flare_masked_sol_share": 0.7375882506008832,
+      "headline_eligible": false,
+      "headline_blockers": [
+        "reference_lit_coverage_not_evaluated"
+      ]
     },
     {
       "adm1_pcode": "SY10",
@@ -1216,7 +1261,11 @@
       "flare_masked": true,
       "flare_mask_radius_km": 5.0,
       "flare_masked_area_share": 0.0,
-      "flare_masked_sol_share": 0.0
+      "flare_masked_sol_share": 0.0,
+      "headline_eligible": false,
+      "headline_blockers": [
+        "reference_lit_coverage_not_evaluated"
+      ]
     },
     {
       "adm1_pcode": "SY11",
@@ -1231,7 +1280,11 @@
       "flare_masked": true,
       "flare_mask_radius_km": 5.0,
       "flare_masked_area_share": 0.008313795805341345,
-      "flare_masked_sol_share": 0.0
+      "flare_masked_sol_share": 0.0,
+      "headline_eligible": false,
+      "headline_blockers": [
+        "reference_lit_coverage_not_evaluated"
+      ]
     },
     {
       "adm1_pcode": "SY12",
@@ -1246,7 +1299,11 @@
       "flare_masked": true,
       "flare_mask_radius_km": 5.0,
       "flare_masked_area_share": 0.0,
-      "flare_masked_sol_share": 0.0
+      "flare_masked_sol_share": 0.0,
+      "headline_eligible": false,
+      "headline_blockers": [
+        "reference_lit_coverage_not_evaluated"
+      ]
     },
     {
       "adm1_pcode": "SY13",
@@ -1261,7 +1318,11 @@
       "flare_masked": true,
       "flare_mask_radius_km": 5.0,
       "flare_masked_area_share": 0.0,
-      "flare_masked_sol_share": 0.0
+      "flare_masked_sol_share": 0.0,
+      "headline_eligible": false,
+      "headline_blockers": [
+        "reference_lit_coverage_not_evaluated"
+      ]
     },
     {
       "adm1_pcode": "SY14",
@@ -1276,7 +1337,11 @@
       "flare_masked": true,
       "flare_mask_radius_km": 5.0,
       "flare_masked_area_share": 0.0,
-      "flare_masked_sol_share": 0.0
+      "flare_masked_sol_share": 0.0,
+      "headline_eligible": false,
+      "headline_blockers": [
+        "reference_lit_coverage_not_evaluated"
+      ]
     }
   ],
   "method_summary": "sum(w * A * L) over valid pixels, w = fractional pixel weight inside the governorate, A = exact spherical pixel area km2, L = radiance nW cm-2 sr-1; an area-weighted radiance index, not total light output in watts",
@@ -1336,7 +1401,8 @@
       "lit_share_of_valid_gt_5": 0.014615604102647074,
       "lit_area_km2_gt_10": 1219.3433212525063,
       "lit_area_km2_gt_10_observed": 1219.3433212525063,
-      "lit_share_of_valid_gt_10": 0.006724207277477156
+      "lit_share_of_valid_gt_10": 0.006724207277477156,
+      "flare_masked_sol_zero_valid": false
     },
     {
       "period": "2026-11",
@@ -1392,7 +1458,8 @@
       "lit_share_of_valid_gt_5": 0.8803246131860483,
       "lit_area_km2_gt_10": 89.54212538179178,
       "lit_area_km2_gt_10_observed": 89.54212538179178,
-      "lit_share_of_valid_gt_10": 0.7671469597643573
+      "lit_share_of_valid_gt_10": 0.7671469597643573,
+      "flare_masked_sol_zero_valid": false
     },
     {
       "period": "2026-11",
@@ -1448,7 +1515,8 @@
       "lit_share_of_valid_gt_5": 0.023043241391851942,
       "lit_area_km2_gt_10": 206.93772927375318,
       "lit_area_km2_gt_10_observed": 206.93772927375318,
-      "lit_share_of_valid_gt_10": 0.010577299903079018
+      "lit_share_of_valid_gt_10": 0.010577299903079018,
+      "flare_masked_sol_zero_valid": false
     },
     {
       "period": "2026-11",
@@ -1504,7 +1572,8 @@
       "lit_share_of_valid_gt_5": 0.027167715490845575,
       "lit_area_km2_gt_10": 331.47536631642237,
       "lit_area_km2_gt_10_observed": 331.47536631642237,
-      "lit_share_of_valid_gt_10": 0.012651158796709822
+      "lit_share_of_valid_gt_10": 0.012651158796709822,
+      "flare_masked_sol_zero_valid": false
     },
     {
       "period": "2026-11",
@@ -1560,7 +1629,8 @@
       "lit_share_of_valid_gt_5": 0.004266883931293282,
       "lit_area_km2_gt_10": 88.10004270765131,
       "lit_area_km2_gt_10_observed": 88.10004270765131,
-      "lit_share_of_valid_gt_10": 0.0021284597026844303
+      "lit_share_of_valid_gt_10": 0.0021284597026844303,
+      "flare_masked_sol_zero_valid": false
     },
     {
       "period": "2026-11",
@@ -1616,7 +1686,8 @@
       "lit_share_of_valid_gt_5": 0.01472535259225743,
       "lit_area_km2_gt_10": 52.129468716768756,
       "lit_area_km2_gt_10_observed": 52.129468716768756,
-      "lit_share_of_valid_gt_10": 0.004729582731744161
+      "lit_share_of_valid_gt_10": 0.004729582731744161,
+      "flare_masked_sol_zero_valid": false
     },
     {
       "period": "2026-11",
@@ -1672,7 +1743,8 @@
       "lit_share_of_valid_gt_5": 0.020064334544560934,
       "lit_area_km2_gt_10": 22.44752746212506,
       "lit_area_km2_gt_10_observed": 22.44752746212506,
-      "lit_share_of_valid_gt_10": 0.009419806555767471
+      "lit_share_of_valid_gt_10": 0.009419806555767471,
+      "flare_masked_sol_zero_valid": false
     },
     {
       "period": "2026-11",
@@ -1728,7 +1800,8 @@
       "lit_share_of_valid_gt_5": 0.03190442294846937,
       "lit_area_km2_gt_10": 63.01904696193502,
       "lit_area_km2_gt_10_observed": 63.01904696193502,
-      "lit_share_of_valid_gt_10": 0.011530431278311312
+      "lit_share_of_valid_gt_10": 0.011530431278311312,
+      "flare_masked_sol_zero_valid": false
     },
     {
       "period": "2026-11",
@@ -1784,7 +1857,8 @@
       "lit_share_of_valid_gt_5": 0.005599535019784601,
       "lit_area_km2_gt_10": 56.347622985041646,
       "lit_area_km2_gt_10_observed": 56.347622985041646,
-      "lit_share_of_valid_gt_10": 0.002697864891431123
+      "lit_share_of_valid_gt_10": 0.002697864891431123,
+      "flare_masked_sol_zero_valid": false
     },
     {
       "period": "2026-11",
@@ -1840,7 +1914,8 @@
       "lit_share_of_valid_gt_5": 0.0028270183611322198,
       "lit_area_km2_gt_10": 26.881161791705654,
       "lit_area_km2_gt_10_observed": 26.881161791705654,
-      "lit_share_of_valid_gt_10": 0.001172560799135099
+      "lit_share_of_valid_gt_10": 0.001172560799135099,
+      "flare_masked_sol_zero_valid": false
     },
     {
       "period": "2026-11",
@@ -1896,7 +1971,8 @@
       "lit_share_of_valid_gt_5": 0.02602400010203441,
       "lit_area_km2_gt_10": 22.614510659754487,
       "lit_area_km2_gt_10_observed": 22.614510659754487,
-      "lit_share_of_valid_gt_10": 0.011812651252396524
+      "lit_share_of_valid_gt_10": 0.011812651252396524,
+      "flare_masked_sol_zero_valid": false
     },
     {
       "period": "2026-11",
@@ -1952,7 +2028,8 @@
       "lit_share_of_valid_gt_5": 0.01283006379014372,
       "lit_area_km2_gt_10": 87.91701563465884,
       "lit_area_km2_gt_10_observed": 87.91701563465884,
-      "lit_share_of_valid_gt_10": 0.005025350988416546
+      "lit_share_of_valid_gt_10": 0.005025350988416546,
+      "flare_masked_sol_zero_valid": true
     },
     {
       "period": "2026-11",
@@ -2008,7 +2085,8 @@
       "lit_share_of_valid_gt_5": 0.05616283247246159,
       "lit_area_km2_gt_10": 88.52308606618219,
       "lit_area_km2_gt_10_observed": 88.52308606618219,
-      "lit_share_of_valid_gt_10": 0.022765046775830248
+      "lit_share_of_valid_gt_10": 0.022765046775830248,
+      "flare_masked_sol_zero_valid": false
     },
     {
       "period": "2026-11",
@@ -2064,7 +2142,8 @@
       "lit_share_of_valid_gt_5": 0.0026092089388801924,
       "lit_area_km2_gt_10": 6.682560787248685,
       "lit_area_km2_gt_10_observed": 6.682560787248685,
-      "lit_share_of_valid_gt_10": 0.0010493598146806484
+      "lit_share_of_valid_gt_10": 0.0010493598146806484,
+      "flare_masked_sol_zero_valid": false
     },
     {
       "period": "2026-11",
@@ -2120,10 +2199,12 @@
       "lit_share_of_valid_gt_5": 0.07742089437624304,
       "lit_area_km2_gt_10": 76.7260565074642,
       "lit_area_km2_gt_10_observed": 76.7260565074642,
-      "lit_share_of_valid_gt_10": 0.04473514783911723
+      "lit_share_of_valid_gt_10": 0.04473514783911723,
+      "flare_masked_sol_zero_valid": false
     }
   ],
   "latest_period": "2026-11",
   "run_period": "2026-11",
-  "note": "Latest monthly aggregates of the main series (VJ146A3 / AllAngle_Composite_Snow_Free); latest_period is the maximum processed period in that series, so backfilling an older month never moves this file backwards. Sensitivity/other layers are separate series and are never mixed in. flare_masked=true (5 km OGIM union mask when true; see provenance and the flare_mask block). Null headline values are withheld by coverage gates, never zeros."
+  "note": "Latest monthly aggregates of the main series (VJ146A3 / AllAngle_Composite_Snow_Free); latest_period is the maximum processed period in that series, so backfilling an older month never moves this file backwards. Sensitivity/other layers are separate series and are never mixed in. flare_masked=true (5 km OGIM union mask when true; see provenance and the flare_mask block). Null headline values are withheld by coverage gates, never zeros.",
+  "derived_data_license": "Project aggregates/documentation: CC BY 4.0 (see LICENSE-DATA.md), covering only the project's own contribution; source data (NASA Black Marble with DOI in attribution, OGIM, OCHA) remains under its providers' terms and must be attributed alongside the project."
 }
