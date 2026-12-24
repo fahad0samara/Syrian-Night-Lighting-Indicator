@@ -48,7 +48,7 @@
       "10": 107991
     },
     "primary_national": {
-      "total_area_km2": 181403.60801529727,
+      "total_area_post_mask_km2": 181403.60801529727,
       "valid_area_km2": 181325.9347112817,
       "coverage_share": 0.9995718205119216,
       "sol": 76725.90848214425,
@@ -67,7 +67,7 @@
         "radius_km": 1.4,
         "is_primary": false,
         "national": {
-          "total_area_km2": 186662.0549920547,
+          "total_area_post_mask_km2": 186662.0549920547,
           "valid_area_km2": 186582.62344889325,
           "coverage_share": 0.999574463362868,
           "sol": 80163.42174467344,
@@ -84,7 +84,7 @@
           {
             "iso3166_2": "SY-DI",
             "name_en": "Damascus",
-            "total_area_km2": 116.72095449520678,
+            "total_area_post_mask_km2": 116.72095449520678,
             "valid_area_km2": 116.72095449520678,
             "coverage_share": 1.0,
             "sol": 4197.6115290753905,
@@ -100,7 +100,7 @@
           {
             "iso3166_2": "SY-HL",
             "name_en": "Aleppo",
-            "total_area_km2": 19991.156664774473,
+            "total_area_post_mask_km2": 19991.156664774473,
             "valid_area_km2": 19974.72942666283,
             "coverage_share": 0.9991782747548276,
             "sol": 15283.581092065573,
@@ -116,7 +116,7 @@
           {
             "iso3166_2": "SY-RD",
             "name_en": "Rural Damascus",
-            "total_area_km2": 26201.186123964308,
+            "total_area_post_mask_km2": 26201.186123964308,
             "valid_area_km2": 26201.007377631984,
             "coverage_share": 0.9999931779297518,
             "sol": 15301.118938909996,
@@ -132,7 +132,7 @@
           {
             "iso3166_2": "SY-HI",
             "name_en": "Homs",
-            "total_area_km2": 42613.1939001645,
+            "total_area_post_mask_km2": 42613.1939001645,
             "valid_area_km2": 42612.664196837475,
             "coverage_share": 0.9999875694995248,
             "sol": 5326.163832374914,
@@ -148,7 +148,7 @@
           {
             "iso3166_2": "SY-HM",
             "name_en": "Hama",
-            "total_area_km2": 11089.052311186353,
+            "total_area_post_mask_km2": 11089.052311186353,
             "valid_area_km2": 11087.477786488898,
             "coverage_share": 0.9998580108873807,
             "sol": 5135.946142284577,
@@ -164,7 +164,7 @@
           {
             "iso3166_2": "SY-LA",
             "name_en": "Lattakia",
-            "total_area_km2": 2383.765298037547,
+            "total_area_post_mask_km2": 2383.765298037547,
             "valid_area_km2": 2381.602938192136,
             "coverage_share": 0.999092880558673,
             "sol": 1684.8080160245008,
@@ -180,7 +180,7 @@
           {
             "iso3166_2": "SY-ID",
             "name_en": "Idleb",
-            "total_area_km2": 5465.889138051563,
+            "total_area_post_mask_km2": 5465.889138051563,
             "valid_area_km2": 5465.541614569779,
             "coverage_share": 0.9999364195882853,
             "sol": 4735.154460093551,
@@ -196,7 +196,7 @@
           {
             "iso3166_2": "SY-HA",
             "name_en": "Al-Hasakeh",
-            "total_area_km2": 22771.57063347512,
+            "total_area_post_mask_km2": 22771.57063347512,
             "valid_area_km2": 22767.640054833093,
             "coverage_share": 0.9998273909733636,
             "sol": 6025.993745805917,
@@ -212,7 +212,7 @@
           {
             "iso3166_2": "SY-DY",
             "name_en": "Deir-ez-Zor",
-            "total_area_km2": 24494.87703866356,
+            "total_area_post_mask_km2": 24494.87703866356,
             "valid_area_km2": 24470.774937092378,
             "coverage_share": 0.9990160350046609,
             "sol": 3398.617913174746,
@@ -228,7 +228,7 @@
           {
             "iso3166_2": "SY-TA",
             "name_en": "Tartous",
-            "total_area_km2": 1917.6086357953761,
+            "total_area_post_mask_km2": 1917.6086357953761,
             "valid_area_km2": 1911.9947747482431,
             "coverage_share": 0.9970724677901732,
             "sol": 1751.7095275558818,
@@ -244,7 +244,7 @@
           {
             "iso3166_2": "SY-RA",
             "name_en": "Ar-Raqqa",
-            "total_area_km2": 17644.056931638035,
+            "total_area_post_mask_km2": 17644.056931638035,
             "valid_area_km2": 17624.762755640215,
             "coverage_share": 0.9989064773440385,
             "sol": 6822.421313371158,
@@ -260,7 +260,7 @@
           {
             "iso3166_2": "SY-DR",
             "name_en": "Dar'a",
-            "total_area_km2": 3888.5527861145247,
+            "total_area_post_mask_km2": 3888.5527861145247,
             "valid_area_km2": 3887.6398393980216,
             "coverage_share": 0.9997652219818738,
             "sol": 6083.015586016119,
@@ -276,7 +276,7 @@
           {
             "iso3166_2": "SY-SU",
             "name_en": "As-Sweida",
-            "total_area_km2": 6368.226316425495,
+            "total_area_post_mask_km2": 6368.226316425495,
             "valid_area_km2": 6368.226316425495,
             "coverage_share": 1.0,
             "sol": 702.4901683376625,
@@ -292,7 +292,7 @@
           {
             "iso3166_2": "SY-QU",
             "name_en": "Quneitra",
-            "total_area_km2": 1716.1982591685844,
+            "total_area_post_mask_km2": 1716.1982591685844,
             "valid_area_km2": 1711.8404757723426,
             "coverage_share": 0.9974607925553118,
             "sol": 3714.78947958329,
@@ -311,7 +311,7 @@
         "radius_km": 2.5,
         "is_primary": false,
         "national": {
-          "total_area_km2": 185376.5084613683,
+          "total_area_post_mask_km2": 185376.5084613683,
           "valid_area_km2": 185297.25306473867,
           "coverage_share": 0.9995724625666572,
           "sol": 78562.38366595177,
@@ -328,7 +328,7 @@
           {
             "iso3166_2": "SY-DI",
             "name_en": "Damascus",
-            "total_area_km2": 116.72095449520678,
+            "total_area_post_mask_km2": 116.72095449520678,
             "valid_area_km2": 116.72095449520678,
             "coverage_share": 1.0,
             "sol": 4197.6115290753905,
@@ -344,7 +344,7 @@
           {
             "iso3166_2": "SY-HL",
             "name_en": "Aleppo",
-            "total_area_km2": 19914.384207251504,
+            "total_area_post_mask_km2": 19914.384207251504,
             "valid_area_km2": 19897.95696913986,
             "coverage_share": 0.999175106900586,
             "sol": 15230.55740847117,
@@ -360,7 +360,7 @@
           {
             "iso3166_2": "SY-RD",
             "name_en": "Rural Damascus",
-            "total_area_km2": 26201.186123964308,
+            "total_area_post_mask_km2": 26201.186123964308,
             "valid_area_km2": 26201.007377631984,
             "coverage_share": 0.9999931779297518,
             "sol": 15301.118938909996,
@@ -376,7 +376,7 @@
           {
             "iso3166_2": "SY-HI",
             "name_en": "Homs",
-            "total_area_km2": 42305.358712084024,
+            "total_area_post_mask_km2": 42305.358712084024,
             "valid_area_km2": 42304.829008757,
             "coverage_share": 0.9999874790489159,
             "sol": 5169.644825607353,
@@ -392,7 +392,7 @@
           {
             "iso3166_2": "SY-HM",
             "name_en": "Hama",
-            "total_area_km2": 11078.857795263322,
+            "total_area_post_mask_km2": 11078.857795263322,
             "valid_area_km2": 11077.283270565867,
             "coverage_share": 0.9998578802321907,
             "sol": 5130.572008924112,
@@ -408,7 +408,7 @@
           {
             "iso3166_2": "SY-LA",
             "name_en": "Lattakia",
-            "total_area_km2": 2383.765298037547,
+            "total_area_post_mask_km2": 2383.765298037547,
             "valid_area_km2": 2381.602938192136,
             "coverage_share": 0.999092880558673,
             "sol": 1684.8080160245008,
@@ -424,7 +424,7 @@
           {
             "iso3166_2": "SY-ID",
             "name_en": "Idleb",
-            "total_area_km2": 5465.889138051563,
+            "total_area_post_mask_km2": 5465.889138051563,
             "valid_area_km2": 5465.541614569779,
             "coverage_share": 0.9999364195882853,
             "sol": 4735.154460093551,
@@ -440,7 +440,7 @@
           {
             "iso3166_2": "SY-HA",
             "name_en": "Al-Hasakeh",
-            "total_area_km2": 22247.123247690834,
+            "total_area_post_mask_km2": 22247.123247690834,
             "valid_area_km2": 22243.192669048807,
             "coverage_share": 0.9998233219370314,
             "sol": 4954.716300249149,
@@ -456,7 +456,7 @@
           {
             "iso3166_2": "SY-DY",
             "name_en": "Deir-ez-Zor",
-            "total_area_km2": 24151.165573721933,
+            "total_area_post_mask_km2": 24151.165573721933,
             "valid_area_km2": 24127.2396186826,
             "coverage_share": 0.9990093250379035,
             "sol": 3083.7741037322835,
@@ -472,7 +472,7 @@
           {
             "iso3166_2": "SY-TA",
             "name_en": "Tartous",
-            "total_area_km2": 1917.6086357953761,
+            "total_area_post_mask_km2": 1917.6086357953761,
             "valid_area_km2": 1911.9947747482431,
             "coverage_share": 0.9970724677901732,
             "sol": 1751.7095275558818,
@@ -488,7 +488,7 @@
           {
             "iso3166_2": "SY-RA",
             "name_en": "Ar-Raqqa",
-            "total_area_km2": 17621.47141320403,
+            "total_area_post_mask_km2": 17621.47141320403,
             "valid_area_km2": 17602.17723720621,
             "coverage_share": 0.9989050757711775,
             "sol": 6822.421313371158,
@@ -504,7 +504,7 @@
           {
             "iso3166_2": "SY-DR",
             "name_en": "Dar'a",
-            "total_area_km2": 3888.5527861145247,
+            "total_area_post_mask_km2": 3888.5527861145247,
             "valid_area_km2": 3887.6398393980216,
             "coverage_share": 0.9997652219818738,
             "sol": 6083.015586016119,
@@ -520,7 +520,7 @@
           {
             "iso3166_2": "SY-SU",
             "name_en": "As-Sweida",
-            "total_area_km2": 6368.226316425495,
+            "total_area_post_mask_km2": 6368.226316425495,
             "valid_area_km2": 6368.226316425495,
             "coverage_share": 1.0,
             "sol": 702.4901683376625,
@@ -536,7 +536,7 @@
           {
             "iso3166_2": "SY-QU",
             "name_en": "Quneitra",
-            "total_area_km2": 1716.1982591685844,
+            "total_area_post_mask_km2": 1716.1982591685844,
             "valid_area_km2": 1711.8404757723426,
             "coverage_share": 0.9974607925553118,
             "sol": 3714.78947958329,
@@ -555,7 +555,7 @@
         "radius_km": 5.0,
         "is_primary": true,
         "national": {
-          "total_area_km2": 181403.60801529727,
+          "total_area_post_mask_km2": 181403.60801529727,
           "valid_area_km2": 181325.9347112817,
           "coverage_share": 0.9995718205119216,
           "sol": 76725.90848214425,
@@ -572,7 +572,7 @@
           {
             "iso3166_2": "SY-DI",
             "name_en": "Damascus",
-            "total_area_km2": 116.72095449520678,
+            "total_area_post_mask_km2": 116.72095449520678,
             "valid_area_km2": 116.72095449520678,
             "coverage_share": 1.0,
             "sol": 4197.6115290753905,
@@ -588,7 +588,7 @@
           {
             "iso3166_2": "SY-HL",
             "name_en": "Aleppo",
-            "total_area_km2": 19604.358264796705,
+            "total_area_post_mask_km2": 19604.358264796705,
             "valid_area_km2": 19588.103279361585,
             "coverage_share": 0.9991708483789389,
             "sol": 15070.275304018845,
@@ -604,7 +604,7 @@
           {
             "iso3166_2": "SY-RD",
             "name_en": "Rural Damascus",
-            "total_area_km2": 26201.186123964308,
+            "total_area_post_mask_km2": 26201.186123964308,
             "valid_area_km2": 26201.007377631984,
             "coverage_share": 0.9999931779297518,
             "sol": 15301.118938909996,
@@ -620,7 +620,7 @@
           {
             "iso3166_2": "SY-HI",
             "name_en": "Homs",
-            "total_area_km2": 41393.043580954065,
+            "total_area_post_mask_km2": 41393.043580954065,
             "valid_area_km2": 41392.51387762703,
             "coverage_share": 0.9999872030833877,
             "sol": 5073.382827139672,
@@ -636,7 +636,7 @@
           {
             "iso3166_2": "SY-HM",
             "name_en": "Hama",
-            "total_area_km2": 11022.613974286032,
+            "total_area_post_mask_km2": 11022.613974286032,
             "valid_area_km2": 11021.039449588578,
             "coverage_share": 0.9998571550540436,
             "sol": 5125.289546661558,
@@ -652,7 +652,7 @@
           {
             "iso3166_2": "SY-LA",
             "name_en": "Lattakia",
-            "total_area_km2": 2383.765298037547,
+            "total_area_post_mask_km2": 2383.765298037547,
             "valid_area_km2": 2381.602938192136,
             "coverage_share": 0.999092880558673,
             "sol": 1684.8080160245008,
@@ -668,7 +668,7 @@
           {
             "iso3166_2": "SY-ID",
             "name_en": "Idleb",
-            "total_area_km2": 5465.889138051563,
+            "total_area_post_mask_km2": 5465.889138051563,
             "valid_area_km2": 5465.541614569779,
             "coverage_share": 0.9999364195882853,
             "sol": 4735.154460093551,
@@ -684,7 +684,7 @@
           {
             "iso3166_2": "SY-HA",
             "name_en": "Al-Hasakeh",
-            "total_area_km2": 20888.97045779009,
+            "total_area_post_mask_km2": 20888.97045779009,
             "valid_area_km2": 20885.039879148062,
             "coverage_share": 0.999811834735945,
             "sol": 3850.2399809908184,
@@ -700,7 +700,7 @@
           {
             "iso3166_2": "SY-DY",
             "name_en": "Deir-ez-Zor",
-            "total_area_km2": 22931.50629824467,
+            "total_area_post_mask_km2": 22931.50629824467,
             "valid_area_km2": 22908.990183142887,
             "coverage_share": 0.9990181144313444,
             "sol": 2613.601804365647,
@@ -716,7 +716,7 @@
           {
             "iso3166_2": "SY-TA",
             "name_en": "Tartous",
-            "total_area_km2": 1917.6086357953761,
+            "total_area_post_mask_km2": 1917.6086357953761,
             "valid_area_km2": 1911.9947747482431,
             "coverage_share": 0.9970724677901732,
             "sol": 1751.7095275558818,
@@ -732,7 +732,7 @@
           {
             "iso3166_2": "SY-RA",
             "name_en": "Ar-Raqqa",
-            "total_area_km2": 17504.96792707315,
+            "total_area_post_mask_km2": 17504.96792707315,
             "valid_area_km2": 17485.67375107533,
             "coverage_share": 0.9988977885547576,
             "sol": 6822.421313371158,
@@ -748,7 +748,7 @@
           {
             "iso3166_2": "SY-DR",
             "name_en": "Dar'a",
-            "total_area_km2": 3888.5527861145247,
+            "total_area_post_mask_km2": 3888.5527861145247,
             "valid_area_km2": 3887.6398393980216,
             "coverage_share": 0.9997652219818738,
             "sol": 6083.015586016119,
@@ -764,7 +764,7 @@
           {
             "iso3166_2": "SY-SU",
             "name_en": "As-Sweida",
-            "total_area_km2": 6368.226316425495,
+            "total_area_post_mask_km2": 6368.226316425495,
             "valid_area_km2": 6368.226316425495,
             "coverage_share": 1.0,
             "sol": 702.4901683376625,
@@ -780,7 +780,7 @@
           {
             "iso3166_2": "SY-QU",
             "name_en": "Quneitra",
-            "total_area_km2": 1716.1982591685844,
+            "total_area_post_mask_km2": 1716.1982591685844,
             "valid_area_km2": 1711.8404757723426,
             "coverage_share": 0.9974607925553118,
             "sol": 3714.78947958329,
@@ -799,7 +799,7 @@
         "radius_km": 10.0,
         "is_primary": false,
         "national": {
-          "total_area_km2": 170812.84245590586,
+          "total_area_post_mask_km2": 170812.84245590586,
           "valid_area_km2": 170747.09954061508,
           "coverage_share": 0.9996151172573119,
           "sol": 73861.62338842805,
@@ -816,7 +816,7 @@
           {
             "iso3166_2": "SY-DI",
             "name_en": "Damascus",
-            "total_area_km2": 116.72095449520678,
+            "total_area_post_mask_km2": 116.72095449520678,
             "valid_area_km2": 116.72095449520678,
             "coverage_share": 1.0,
             "sol": 4197.6115290753905,
@@ -832,7 +832,7 @@
           {
             "iso3166_2": "SY-HL",
             "name_en": "Aleppo",
-            "total_area_km2": 18409.661675498453,
+            "total_area_post_mask_km2": 18409.661675498453,
             "valid_area_km2": 18396.5040862751,
             "coverage_share": 0.9992852889175653,
             "sol": 14416.403955683094,
@@ -848,7 +848,7 @@
           {
             "iso3166_2": "SY-RD",
             "name_en": "Rural Damascus",
-            "total_area_km2": 26201.186123964308,
+            "total_area_post_mask_km2": 26201.186123964308,
             "valid_area_km2": 26201.007377631984,
             "coverage_share": 0.9999931779297518,
             "sol": 15301.118938909996,
@@ -864,7 +864,7 @@
           {
             "iso3166_2": "SY-HI",
             "name_en": "Homs",
-            "total_area_km2": 38768.1976333194,
+            "total_area_post_mask_km2": 38768.1976333194,
             "valid_area_km2": 38767.66792999238,
             "coverage_share": 0.9999863366532529,
             "sol": 4907.216571644769,
@@ -880,7 +880,7 @@
           {
             "iso3166_2": "SY-HM",
             "name_en": "Hama",
-            "total_area_km2": 10764.10242555595,
+            "total_area_post_mask_km2": 10764.10242555595,
             "valid_area_km2": 10762.527900858495,
             "coverage_share": 0.9998537244783442,
             "sol": 5124.34990914131,
@@ -896,7 +896,7 @@
           {
             "iso3166_2": "SY-LA",
             "name_en": "Lattakia",
-            "total_area_km2": 2383.765298037547,
+            "total_area_post_mask_km2": 2383.765298037547,
             "valid_area_km2": 2381.602938192136,
             "coverage_share": 0.999092880558673,
             "sol": 1684.8080160245008,
@@ -912,7 +912,7 @@
           {
             "iso3166_2": "SY-ID",
             "name_en": "Idleb",
-            "total_area_km2": 5465.889138051563,
+            "total_area_post_mask_km2": 5465.889138051563,
             "valid_area_km2": 5465.541614569779,
             "coverage_share": 0.9999364195882853,
             "sol": 4735.154460093551,
@@ -928,7 +928,7 @@
           {
             "iso3166_2": "SY-HA",
             "name_en": "Al-Hasakeh",
-            "total_area_km2": 18300.082787897027,
+            "total_area_post_mask_km2": 18300.082787897027,
             "valid_area_km2": 18296.729900396615,
             "coverage_share": 0.9998167829326636,
             "sol": 2940.035939941597,
@@ -944,7 +944,7 @@
           {
             "iso3166_2": "SY-DY",
             "name_en": "Deir-ez-Zor",
-            "total_area_km2": 19487.437117578225,
+            "total_area_post_mask_km2": 19487.437117578225,
             "valid_area_km2": 19473.176303847824,
             "coverage_share": 0.9992682047595917,
             "sol": 1484.1493032142669,
@@ -960,7 +960,7 @@
           {
             "iso3166_2": "SY-TA",
             "name_en": "Tartous",
-            "total_area_km2": 1917.6086357953761,
+            "total_area_post_mask_km2": 1917.6086357953761,
             "valid_area_km2": 1911.9947747482431,
             "coverage_share": 0.9970724677901732,
             "sol": 1751.7095275558818,
@@ -976,7 +976,7 @@
           {
             "iso3166_2": "SY-RA",
             "name_en": "Ar-Raqqa",
-            "total_area_km2": 17025.21330390358,
+            "total_area_post_mask_km2": 17025.21330390358,
             "valid_area_km2": 17005.91912790576,
             "coverage_share": 0.9988667292648018,
             "sol": 6818.770003206466,
@@ -992,7 +992,7 @@
           {
             "iso3166_2": "SY-DR",
             "name_en": "Dar'a",
-            "total_area_km2": 3888.5527861145247,
+            "total_area_post_mask_km2": 3888.5527861145247,
             "valid_area_km2": 3887.6398393980216,
             "coverage_share": 0.9997652219818738,
             "sol": 6083.015586016119,
@@ -1008,7 +1008,7 @@
           {
             "iso3166_2": "SY-SU",
             "name_en": "As-Sweida",
-            "total_area_km2": 6368.226316425495,
+            "total_area_post_mask_km2": 6368.226316425495,
             "valid_area_km2": 6368.226316425495,
             "coverage_share": 1.0,
             "sol": 702.4901683376625,
@@ -1024,7 +1024,7 @@
           {
             "iso3166_2": "SY-QU",
             "name_en": "Quneitra",
-            "total_area_km2": 1716.1982591685844,
+            "total_area_post_mask_km2": 1716.1982591685844,
             "valid_area_km2": 1711.8404757723426,
             "coverage_share": 0.9974607925553118,
             "sol": 3714.78947958329,
@@ -1317,7 +1317,7 @@
       "name_en": "Syria",
       "status": "ok",
       "coverage_share": 0.9995718205118924,
-      "total_area_km2": 181403.60801518604,
+      "total_area_post_mask_km2": 181403.60801518604,
       "valid_area_km2": 181325.93471116523,
       "sol": 76725.90848214437,
       "sol_observed": 76725.90848214437,
@@ -1376,7 +1376,7 @@
       "name_en": "Damascus",
       "status": "ok",
       "coverage_share": 1.0,
-      "total_area_km2": 116.72095449520678,
+      "total_area_post_mask_km2": 116.72095449520678,
       "valid_area_km2": 116.72095449520678,
       "sol": 4197.6115290753905,
       "sol_observed": 4197.6115290753905,
@@ -1435,7 +1435,7 @@
       "name_en": "Aleppo",
       "status": "ok",
       "coverage_share": 0.9991708483789498,
-      "total_area_km2": 19604.358264796327,
+      "total_area_post_mask_km2": 19604.358264796327,
       "valid_area_km2": 19588.10327936142,
       "sol": 15070.275304018882,
       "sol_observed": 15070.275304018882,
@@ -1494,7 +1494,7 @@
       "name_en": "Rural Damascus",
       "status": "ok",
       "coverage_share": 0.9999931779297518,
-      "total_area_km2": 26201.186123964308,
+      "total_area_post_mask_km2": 26201.186123964308,
       "valid_area_km2": 26201.007377631984,
       "sol": 15301.118938909996,
       "sol_observed": 15301.118938909996,
@@ -1553,7 +1553,7 @@
       "name_en": "Homs",
       "status": "ok",
       "coverage_share": 0.9999872030833885,
-      "total_area_km2": 41393.043580971156,
+      "total_area_post_mask_km2": 41393.043580971156,
       "valid_area_km2": 41392.51387764415,
       "sol": 5073.382827139678,
       "sol_observed": 5073.382827139678,
@@ -1612,7 +1612,7 @@
       "name_en": "Hama",
       "status": "ok",
       "coverage_share": 0.9998571550540443,
-      "total_area_km2": 11022.613974286187,
+      "total_area_post_mask_km2": 11022.613974286187,
       "valid_area_km2": 11021.03944958874,
       "sol": 5125.289546661557,
       "sol_observed": 5125.289546661557,
@@ -1671,7 +1671,7 @@
       "name_en": "Lattakia",
       "status": "ok",
       "coverage_share": 0.999092880558673,
-      "total_area_km2": 2383.765298037547,
+      "total_area_post_mask_km2": 2383.765298037547,
       "valid_area_km2": 2381.602938192136,
       "sol": 1684.8080160245008,
       "sol_observed": 1684.8080160245008,
@@ -1730,7 +1730,7 @@
       "name_en": "Idleb",
       "status": "ok",
       "coverage_share": 0.9999364195882853,
-      "total_area_km2": 5465.889138051563,
+      "total_area_post_mask_km2": 5465.889138051563,
       "valid_area_km2": 5465.541614569779,
       "sol": 4735.154460093551,
       "sol_observed": 4735.154460093551,
@@ -1789,7 +1789,7 @@
       "name_en": "Al-Hasakeh",
       "status": "ok",
       "coverage_share": 0.9998118347359423,
-      "total_area_km2": 20888.970457788666,
+      "total_area_post_mask_km2": 20888.970457788666,
       "valid_area_km2": 20885.03987914658,
       "sol": 3850.2399809908256,
       "sol_observed": 3850.2399809908256,
@@ -1848,7 +1848,7 @@
       "name_en": "Deir-ez-Zor",
       "status": "ok",
       "coverage_share": 0.999018114431344,
-      "total_area_km2": 22931.506298248303,
+      "total_area_post_mask_km2": 22931.506298248303,
       "valid_area_km2": 22908.99018314651,
       "sol": 2613.601804365657,
       "sol_observed": 2613.601804365657,
@@ -1907,7 +1907,7 @@
       "name_en": "Tartous",
       "status": "ok",
       "coverage_share": 0.9970724677901732,
-      "total_area_km2": 1917.6086357953761,
+      "total_area_post_mask_km2": 1917.6086357953761,
       "valid_area_km2": 1911.9947747482431,
       "sol": 1751.7095275558818,
       "sol_observed": 1751.7095275558818,
@@ -1966,7 +1966,7 @@
       "name_en": "Ar-Raqqa",
       "status": "ok",
       "coverage_share": 0.9988977885547576,
-      "total_area_km2": 17504.967927072652,
+      "total_area_post_mask_km2": 17504.967927072652,
       "valid_area_km2": 17485.67375107483,
       "sol": 6822.421313371158,
       "sol_observed": 6822.421313371158,
@@ -2025,7 +2025,7 @@
       "name_en": "Dar'a",
       "status": "ok",
       "coverage_share": 0.9997652219818738,
-      "total_area_km2": 3888.5527861145247,
+      "total_area_post_mask_km2": 3888.5527861145247,
       "valid_area_km2": 3887.6398393980216,
       "sol": 6083.015586016119,
       "sol_observed": 6083.015586016119,
@@ -2084,7 +2084,7 @@
       "name_en": "As-Sweida",
       "status": "ok",
       "coverage_share": 1.0,
-      "total_area_km2": 6368.226316425495,
+      "total_area_post_mask_km2": 6368.226316425495,
       "valid_area_km2": 6368.226316425495,
       "sol": 702.4901683376625,
       "sol_observed": 702.4901683376625,
@@ -2143,7 +2143,7 @@
       "name_en": "Quneitra",
       "status": "ok",
       "coverage_share": 0.9974607925553118,
-      "total_area_km2": 1716.1982591685844,
+      "total_area_post_mask_km2": 1716.1982591685844,
       "valid_area_km2": 1711.8404757723426,
       "sol": 3714.78947958329,
       "sol_observed": 3714.78947958329,
