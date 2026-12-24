@@ -1,9 +1,10 @@
 {
   "schema_version": 1,
   "dataset": "syrian-night-lighting-indicator",
-  "generated_at": "2026-12-23T19:57:29+00:00",
+  "derived_data_license": "Project aggregates/documentation: CC BY 4.0 (see LICENSE-DATA.md), covering only the project's own contribution; source data (NASA Black Marble with DOI in attribution, OGIM, OCHA) remains under its providers' terms and must be attributed alongside the project.",
+  "generated_at": "2026-12-24T08:07:10+00:00",
   "file_count": 12,
-  "total_bytes": 387926,
+  "total_bytes": 421275,
   "total_records": 90,
   "records_by_layer_role": {
     "main": 60,
@@ -22,11 +23,20 @@
     "2026-11"
   ],
   "main_series_latest_period": "2026-11",
+  "unique_total_records": 45,
+  "unique_records_by_layer_role": {
+    "main": 30,
+    "sensitivity": 15,
+    "other": 0,
+    "unknown": 0
+  },
+  "unique_main_series_records": 30,
+  "coverage_scope": "Manifest covers only the files listed under its root (data/processed/monthly aggregates in the committed manifest). site/data outputs and data/reference inputs are not hash-pinned here; site/data is contract-checked by src/validate_outputs.py. total_records/main_series_records count CSV and JSON copies of the same rows separately; unique_*_records deduplicate them.",
   "files": [
     {
       "path": "monthly/2026-10_VJ146A3_AllAngle_Composite_Snow_Free_governorates.csv",
-      "sha256": "9dc740e3c227d9c5f824dec152117a10aa7406bc6d2d5f13aa6e9e9885cd4155",
-      "size_bytes": 11504,
+      "sha256": "47ed33f8d2efb447e535ce80cd0fe1fb007d207f0497fdb07aa8d236a585338a",
+      "size_bytes": 16535,
       "record_count": 15,
       "layer": "AllAngle_Composite_Snow_Free",
       "layer_role": "main",
@@ -35,8 +45,8 @@
     },
     {
       "path": "monthly/2026-10_VJ146A3_AllAngle_Composite_Snow_Free_governorates.json",
-      "sha256": "8c894db8d6eaf1ba63b599f31b9c02a988b8be92e5f415c6566b220b703dc064",
-      "size_bytes": 85748,
+      "sha256": "7532ac07cee2663a313e0770eeff25f8c5f29f34c314d860ef7cf5a0fb0b504e",
+      "size_bytes": 90857,
       "record_count": 15,
       "layer": "AllAngle_Composite_Snow_Free",
       "layer_role": "main",
@@ -45,8 +55,8 @@
     },
     {
       "path": "monthly/2026-10_VJ146A3_AllAngle_Composite_Snow_Free_manifest.json",
-      "sha256": "77a1200556498d81927295cc30d1db53d65686b150be8beea15de4e43aa6bb8e",
-      "size_bytes": 3033,
+      "sha256": "a71dd5fdce92b286f3eb055da99a58031a1498ec31102a73229c30d438bd89b0",
+      "size_bytes": 3324,
       "layer": "AllAngle_Composite_Snow_Free",
       "layer_role": "main",
       "in_main_series": true,
@@ -54,8 +64,8 @@
     },
     {
       "path": "monthly/2026-10_VJ146A3_AllAngle_Composite_Snow_Free_provenance.json",
-      "sha256": "abca23937dbc8ea2c285963d43fe3498e24acab70733872050af53359bfe757f",
-      "size_bytes": 62355,
+      "sha256": "35ce82ca2defea6d7bb623a5a0b4e1af026bbeeab658defcd59a96ca8c64dc26",
+      "size_bytes": 63718,
       "layer": "AllAngle_Composite_Snow_Free",
       "layer_role": "main",
       "in_main_series": true,
@@ -63,8 +73,8 @@
     },
     {
       "path": "monthly/2026-10_VJ146A3_NearNadir_Composite_Snow_Free_governorates.csv",
-      "sha256": "33668c320908d6c0c5bb60d869b5c59ebbd3da3a6f6e9cd2a02bb90824941b32",
-      "size_bytes": 9387,
+      "sha256": "5656beea709b21ad3c212e7d71c17ea74382931142a95288a71aefd69aaff047",
+      "size_bytes": 14409,
       "record_count": 15,
       "layer": "NearNadir_Composite_Snow_Free",
       "layer_role": "sensitivity",
@@ -73,8 +83,8 @@
     },
     {
       "path": "monthly/2026-10_VJ146A3_NearNadir_Composite_Snow_Free_governorates.json",
-      "sha256": "6ea5cb49569a68d410c9b5dac8d4676106cbe36bdd3e2e9c3f3463bbe8380955",
-      "size_bytes": 33870,
+      "sha256": "66b0948212dcbad72596e6414d31e7ba77ef7d44e943d80f5cc2fffebe26b711",
+      "size_bytes": 39140,
       "record_count": 15,
       "layer": "NearNadir_Composite_Snow_Free",
       "layer_role": "sensitivity",
@@ -83,8 +93,8 @@
     },
     {
       "path": "monthly/2026-10_VJ146A3_NearNadir_Composite_Snow_Free_manifest.json",
-      "sha256": "c8f05c679478e2c4e2683037cd891fcf4be5e00ca98ceae60734175ba910bf86",
-      "size_bytes": 2701,
+      "sha256": "447e0cb969807c17d2b739ddd01d2b7d83e809b292021b9b75fe06cecb72c686",
+      "size_bytes": 3024,
       "layer": "NearNadir_Composite_Snow_Free",
       "layer_role": "sensitivity",
       "in_main_series": false,
@@ -92,8 +102,8 @@
     },
     {
       "path": "monthly/2026-10_VJ146A3_NearNadir_Composite_Snow_Free_provenance.json",
-      "sha256": "bb663bde7ca3279c700a6e3aa89a5efdc1067827759f353eb308154996bd8f40",
-      "size_bytes": 14657,
+      "sha256": "4fe3e79b0b771669cda62df4b564c52dcb92b5d983edf8af8cd01a402b4a8f2d",
+      "size_bytes": 16051,
       "layer": "NearNadir_Composite_Snow_Free",
       "layer_role": "sensitivity",
       "in_main_series": false,
@@ -101,8 +111,8 @@
     },
     {
       "path": "monthly/2026-11_VJ146A3_AllAngle_Composite_Snow_Free_governorates.csv",
-      "sha256": "bf7a4eafca4a8e38fd70e9d5ea8d0b687a7a07937acfbd5523bfcc86a435f393",
-      "size_bytes": 11491,
+      "sha256": "3229479d851935c5e0d896532aa430ea489352fe8a19605a357b227f8daf1cdd",
+      "size_bytes": 16522,
       "record_count": 15,
       "layer": "AllAngle_Composite_Snow_Free",
       "layer_role": "main",
@@ -111,8 +121,8 @@
     },
     {
       "path": "monthly/2026-11_VJ146A3_AllAngle_Composite_Snow_Free_governorates.json",
-      "sha256": "d859996dfcbd67b22c9a113a3c1932a748afd222229133ea81ea37e557824e8c",
-      "size_bytes": 86751,
+      "sha256": "9fd4b0f676d3f6b8f715ec42b74641b777eabb1104ba9f5df3aae0631fd96bab",
+      "size_bytes": 90736,
       "record_count": 15,
       "layer": "AllAngle_Composite_Snow_Free",
       "layer_role": "main",
@@ -121,8 +131,8 @@
     },
     {
       "path": "monthly/2026-11_VJ146A3_AllAngle_Composite_Snow_Free_manifest.json",
-      "sha256": "33f71379bccdcab39e344d6fa09668a8332f27fe0c543d3d13775fe3e6552d30",
-      "size_bytes": 3033,
+      "sha256": "d785901f16640061989ca418f69f69e307f029badb081ec6a48d86a5bc834785",
+      "size_bytes": 3324,
       "layer": "AllAngle_Composite_Snow_Free",
       "layer_role": "main",
       "in_main_series": true,
@@ -130,8 +140,8 @@
     },
     {
       "path": "monthly/2026-11_VJ146A3_AllAngle_Composite_Snow_Free_provenance.json",
-      "sha256": "99bdd116b27a43d06f14a33590bcee3359dd024d8f9c6d3b2813a6c06066eabb",
-      "size_bytes": 63396,
+      "sha256": "e3177c6ea2da7c3365b7732175ef1f79b760c07cabbad6dc36516e59e0f9e014",
+      "size_bytes": 63635,
       "layer": "AllAngle_Composite_Snow_Free",
       "layer_role": "main",
       "in_main_series": true,

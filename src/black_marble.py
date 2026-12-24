@@ -816,7 +816,8 @@ def mosaic_tiles(
 
     dx, dy = grids[0].dx, grids[0].dy
     for grid in grids[1:]:
-        if not (math.isclose(grid.dx, dx, rel_tol=1e-9) and math.isclose(grid.dy, dy, rel_tol=1e-9)):
+        if not (math.isclose(grid.dx, dx, rel_tol=1e-9)
+                and math.isclose(grid.dy, dy, rel_tol=1e-9)):
             raise ValueError("grids have different pixel sizes; resampling is not supported")
 
     west = min(g.bbox.west for g in grids)

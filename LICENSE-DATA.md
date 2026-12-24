@@ -12,8 +12,8 @@ https://creativecommons.org/licenses/by/4.0/
    نسبة المشروع، ومنها:
    - NASA Black Marble (المنتج والإصدار وDOI كما في حقل
      `attribution` في ملف البيانات، مثل VJ146A3 v2.0:
-     https://doi.org/10.5067/VIIRS/VJ146A3.002) — بيانات LAADS DAAC
-     متاحة للمشاركة المفتوحة دون قيود، مع طلب الإقرار والاقتباس؛
+     https://doi.org/10.5067/VIIRS/VJ146A3.002) — تُستخدم بيانات
+     LAADS DAAC وفق شروط NASA/LAADS مع الإقرار والاقتباس؛
      التجميع والتفسير من عمل المشروع ولا يعني الإسناد تأييد NASA؛
    - مواقع شعلة الغاز OGIM (EDF/MethaneSAT، CC BY 4.0) حيث طُبّق
      حجب الشعلة؛

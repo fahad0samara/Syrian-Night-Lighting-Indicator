@@ -133,8 +133,8 @@ function renderAttribution() {
     iso("NASA Black Marble " + (d.product || "")) + " الإصدار " + iso((attr && attr.version) || "2.0") +
     "، حُصل عليها من " + iso("NASA Level 1 and Atmosphere Archive and Distribution System " +
     "Distributed Active Archive Center (LAADS DAAC)") + " عبر " + iso("NASA Earthdata") +
-    ". بيانات " + iso("LAADS DAAC") + " متاحة للمشاركة المفتوحة دون قيود على الاستخدام " +
-    "اللاحق أو إعادة التوزيع، مع طلب الإقرار والاقتباس. التجميع على مستوى المحافظة " +
+    ". تُستخدم بيانات " + iso("LAADS DAAC") + " وفق شروط " + iso("NASA/LAADS") +
+    " مع الإقرار والاقتباس. التجميع على مستوى المحافظة " +
     "والحسابات والتفسيرات هنا من عمل المشروع وليست منتجًا من NASA، ولا تعني نسبة " +
     "المصدر أن NASA تؤيد هذا المؤشر أو نتائجه." +
     (citation ? "" : " اقتباس هذا المنتج غير مذكور في ملف البيانات، فلا يُخترع له معرّف.");
@@ -161,7 +161,9 @@ function renderNational() {
   const nationalTotal = num(n.index_total, 0);
 
   $("badge-period").textContent = "الفترة: " + periodText(d);
-  $("badge-coverage").textContent = "التغطية الوطنية: " + pct(n.coverage_share);
+  $("badge-coverage").textContent = "التغطية الوطنية: " + pct(n.coverage_share) +
+    (masked ? " (من المساحة المتبقية بعد استبعاد قناع الشعلة، لا من مساحة سوريا كاملة؛ " +
+      "المستبعد كشعلة " + pct(n.flare_masked_sol_share) + " من مجموع الإضاءة المرصودة قبل الحجب)" : "");
   $("badge-flare").textContent = "شعلة الغاز: " + (masked ? "محجوبة" : "غير محجوبة بعد");
   $("badge-flare").classList.toggle("badge--demo", !masked);
   $("badge-generated").textContent = "توليد البيانات: " + generatedText(d);
@@ -169,6 +171,7 @@ function renderNational() {
     "الأرقام أدناه مجمّعات شهرية حقيقية للفترة " + periodText(d) +
     " تُقرأ من ملف البيانات؛ شعلة الغاز " + (masked ? "محجوبة في هذا الإصدار" : "غير محجوبة بعد") +
     "، والتغطية الوطنية " + pct(n.coverage_share) +
+    (masked ? " من المساحة المتبقية بعد استبعاد قناع الشعلة (المقام بعد الحجب)" : "") +
     "، والرقم الوطني " + headline + ". لا تُستشهد بها كإصدار نهائي.";
   $("lede-text").textContent =
     "مجمّعات شهرية للإضاءة الليلية المرصودة من القمر الصناعي على مستوى المحافظة " +
@@ -197,6 +200,7 @@ function renderNational() {
   $("national-product").textContent = [d.product, d.layer].filter(Boolean).join(" / ") || "غير مذكور";
   $("national-note").textContent =
     "الفترة " + periodText(d) + " · التغطية الوطنية " + pct(n.coverage_share) +
+    (masked ? " (المقام بعد استبعاد قناع الشعلة)" : "") +
     (nationalTotal !== null
       ? " · الرقم الوطني معروض بمؤشره الكلي، وهو " + headline + "."
       : "، لذلك الرقم الوطني محجوب — ليس صفرًا.");
@@ -363,7 +367,8 @@ function render(announce) {
     " رقمها " + headlineText(rowOf("governorate", g)) +
     ". فترة واحدة لا تصنع اتجاه ازدياد أو خفوت.";
   els.factStatus.textContent = st.symbol + " " + st.label;
-  els.factCoverage.textContent = pct(g.coverage_share);
+  els.factCoverage.textContent = pct(g.coverage_share) +
+    (g.flare_masked === true ? " (من المساحة المتبقية بعد استبعاد قناع الشعلة)" : "");
   els.factTotal.textContent = withUnit(num(g.index_total, 0), UNIT_TOTAL) ?? withheld(g.status);
   els.factMean.textContent = withUnit(num(g.index_mean, 3), UNIT_MEAN) ?? withheld(g.status);
   $("fact-index-total-label").innerHTML =

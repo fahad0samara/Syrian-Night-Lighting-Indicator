@@ -5,14 +5,21 @@
   "layer": "AllAngle_Composite_Snow_Free",
   "layer_role": "main",
   "attribution": {
-    "acknowledgement": "Nighttime-light inputs are from NASA Black Marble VJ146A3 version 2.0, obtained from the NASA Level 1 and Atmosphere Archive and Distribution System Distributed Active Archive Center (LAADS DAAC) via NASA Earthdata. LAADS DAAC data are openly shared without restriction on subsequent use or redistribution; acknowledgement and citation are requested. Governorate aggregation, indicator calculations and interpretation are by this project and are not NASA products. Acknowledgement does not imply NASA endorsement.",
+    "acknowledgement": "Nighttime-light inputs are from NASA Black Marble VJ146A3 version 2.0, obtained from the NASA Level 1 and Atmosphere Archive and Distribution System Distributed Active Archive Center (LAADS DAAC) via NASA Earthdata. LAADS DAAC data are used subject to NASA/LAADS terms, with acknowledgement and citation. Governorate aggregation, indicator calculations and interpretation are by this project and are not NASA products. Acknowledgement does not imply NASA endorsement.",
     "product": "VJ146A3",
     "version": "2.0",
     "provider": "NASA Earthdata / LAADS DAAC",
     "doi": "10.5067/VIIRS/VJ146A3.002",
     "citation": "NASA VIIRS Land Science Investigator-led Processing System. (2025). VIIRS/JPSS1 Lunar BRDF-Adjusted Nighttime Lights Monthly L3 Global 15 arc second Linear Lat Lon Grid [Dataset]. NASA Level 1 and Atmosphere Archive and Distribution System Distributed Active Archive Center. https://doi.org/10.5067/VIIRS/VJ146A3.002",
-    "terms": "Openly shared without restriction; acknowledgement and citation requested"
+    "terms": "Subject to NASA/LAADS terms; acknowledgement and citation requested"
   },
+  "derived_data_license": "Project aggregates/documentation: CC BY 4.0 (see LICENSE-DATA.md), covering only the project's own contribution; source data (NASA Black Marble with DOI in attribution, OGIM, OCHA) remains under its providers' terms and must be attributed alongside the project.",
+  "headline_eligible": false,
+  "headline_blockers": [
+    "reference_lit_coverage_not_evaluated"
+  ],
+  "headline_status": "provisional_not_headline_eligible",
+  "sol_unit": "nW cm-2 sr-1 * km2",
   "note": "Governorate label points (largest-ring centroids) for map labelling; not city locations or city measurements.",
   "cities": [
     {
@@ -25,7 +32,12 @@
       "point_type": "governorate_label_point_centroid",
       "period": "2026-11",
       "sol": 3974.886324147336,
-      "status": "ok"
+      "status": "ok",
+      "headline_eligible": false,
+      "headline_blockers": [
+        "reference_lit_coverage_not_evaluated"
+      ],
+      "headline_status": "provisional_not_headline_eligible"
     },
     {
       "name_ar": "حلب",
@@ -37,7 +49,12 @@
       "point_type": "governorate_label_point_centroid",
       "period": "2026-11",
       "sol": 13080.432048984203,
-      "status": "ok"
+      "status": "ok",
+      "headline_eligible": false,
+      "headline_blockers": [
+        "reference_lit_coverage_not_evaluated"
+      ],
+      "headline_status": "provisional_not_headline_eligible"
     },
     {
       "name_ar": "ريف دمشق",
@@ -49,7 +66,12 @@
       "point_type": "governorate_label_point_centroid",
       "period": "2026-11",
       "sol": 12158.783717293034,
-      "status": "ok"
+      "status": "ok",
+      "headline_eligible": false,
+      "headline_blockers": [
+        "reference_lit_coverage_not_evaluated"
+      ],
+      "headline_status": "provisional_not_headline_eligible"
     },
     {
       "name_ar": "حمص",
@@ -61,7 +83,12 @@
       "point_type": "governorate_label_point_centroid",
       "period": "2026-11",
       "sol": 6062.722461547286,
-      "status": "ok"
+      "status": "ok",
+      "headline_eligible": false,
+      "headline_blockers": [
+        "reference_lit_coverage_not_evaluated"
+      ],
+      "headline_status": "provisional_not_headline_eligible"
     },
     {
       "name_ar": "حماة",
@@ -73,7 +100,12 @@
       "point_type": "governorate_label_point_centroid",
       "period": "2026-11",
       "sol": 3922.452405828531,
-      "status": "ok"
+      "status": "ok",
+      "headline_eligible": false,
+      "headline_blockers": [
+        "reference_lit_coverage_not_evaluated"
+      ],
+      "headline_status": "provisional_not_headline_eligible"
     },
     {
       "name_ar": "اللاذقية",
@@ -85,7 +117,12 @@
       "point_type": "governorate_label_point_centroid",
       "period": "2026-11",
       "sol": 1433.2134433285928,
-      "status": "ok"
+      "status": "ok",
+      "headline_eligible": false,
+      "headline_blockers": [
+        "reference_lit_coverage_not_evaluated"
+      ],
+      "headline_status": "provisional_not_headline_eligible"
     },
     {
       "name_ar": "إدلب",
@@ -97,7 +134,12 @@
       "point_type": "governorate_label_point_centroid",
       "period": "2026-11",
       "sol": 4736.696165362612,
-      "status": "ok"
+      "status": "ok",
+      "headline_eligible": false,
+      "headline_blockers": [
+        "reference_lit_coverage_not_evaluated"
+      ],
+      "headline_status": "provisional_not_headline_eligible"
     },
     {
       "name_ar": "الحسكة",
@@ -109,7 +151,12 @@
       "point_type": "governorate_label_point_centroid",
       "period": "2026-11",
       "sol": 3138.288436376486,
-      "status": "ok"
+      "status": "ok",
+      "headline_eligible": false,
+      "headline_blockers": [
+        "reference_lit_coverage_not_evaluated"
+      ],
+      "headline_status": "provisional_not_headline_eligible"
     },
     {
       "name_ar": "دير الزور",
@@ -121,7 +168,12 @@
       "point_type": "governorate_label_point_centroid",
       "period": "2026-11",
       "sol": 2574.4269908259344,
-      "status": "ok"
+      "status": "ok",
+      "headline_eligible": false,
+      "headline_blockers": [
+        "reference_lit_coverage_not_evaluated"
+      ],
+      "headline_status": "provisional_not_headline_eligible"
     },
     {
       "name_ar": "طرطوس",
@@ -133,7 +185,12 @@
       "point_type": "governorate_label_point_centroid",
       "period": "2026-11",
       "sol": 1835.398416390847,
-      "status": "ok"
+      "status": "ok",
+      "headline_eligible": false,
+      "headline_blockers": [
+        "reference_lit_coverage_not_evaluated"
+      ],
+      "headline_status": "provisional_not_headline_eligible"
     },
     {
       "name_ar": "الرقة",
@@ -145,7 +202,12 @@
       "point_type": "governorate_label_point_centroid",
       "period": "2026-11",
       "sol": 5634.937750526261,
-      "status": "ok"
+      "status": "ok",
+      "headline_eligible": false,
+      "headline_blockers": [
+        "reference_lit_coverage_not_evaluated"
+      ],
+      "headline_status": "provisional_not_headline_eligible"
     },
     {
       "name_ar": "درعا",
@@ -157,7 +219,12 @@
       "point_type": "governorate_label_point_centroid",
       "period": "2026-11",
       "sol": 4727.401124818344,
-      "status": "ok"
+      "status": "ok",
+      "headline_eligible": false,
+      "headline_blockers": [
+        "reference_lit_coverage_not_evaluated"
+      ],
+      "headline_status": "provisional_not_headline_eligible"
     },
     {
       "name_ar": "السويداء",
@@ -169,7 +236,12 @@
       "point_type": "governorate_label_point_centroid",
       "period": "2026-11",
       "sol": 561.7099032908816,
-      "status": "ok"
+      "status": "ok",
+      "headline_eligible": false,
+      "headline_blockers": [
+        "reference_lit_coverage_not_evaluated"
+      ],
+      "headline_status": "provisional_not_headline_eligible"
     },
     {
       "name_ar": "القنيطرة",
@@ -181,7 +253,12 @@
       "point_type": "governorate_label_point_centroid",
       "period": "2026-11",
       "sol": 3542.346331334766,
-      "status": "ok"
+      "status": "ok",
+      "headline_eligible": false,
+      "headline_blockers": [
+        "reference_lit_coverage_not_evaluated"
+      ],
+      "headline_status": "provisional_not_headline_eligible"
     }
   ]
 }
