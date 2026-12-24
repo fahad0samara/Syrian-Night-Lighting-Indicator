@@ -24,8 +24,9 @@ description = "Monthly night-lighting indicator for Syria and its 14 governorate
 readme = "README.md"
 # 3.11+ for tomllib and modern typing; CI tests 3.11 and 3.12.
 requires-python = ">=3.11"
-# No licence field yet: code/data licensing is still an open owner decision
-# (see README "النسبة والترخيص"). Do not invent one here.
+# Code licence: MIT, Copyright (c) 2026 Fahad Samara (see LICENSE).
+# Covers the code only; source data stays under its providers' terms.
+license = { text = "MIT" }
 dependencies = []
 
 [project.optional-dependencies]
