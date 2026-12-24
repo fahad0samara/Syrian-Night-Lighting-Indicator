@@ -370,3 +370,13 @@ main section { margin: 2.2rem 0; }
 .load-error { border-color: var(--warn-border); background: var(--warn-bg); color: var(--warn-text); font-weight: 700; }
 .national-facts dd { max-width: 34rem; }
 .table-scroll { overflow-x: auto; }
+
+/* وحدات وإسناد: مقاطع لاتينية معزولة الاتجاه داخل النص العربي */
+.unit { direction: ltr; unicode-bidi: isolate; font-size: .85em; white-space: nowrap; }
+.attribution { margin-top: 1rem; }
+.attribution .citation {
+  direction: ltr; unicode-bidi: isolate; text-align: left;
+  margin: .5rem 0; padding: .6rem .9rem;
+  border-inline-start: 3px solid var(--border);
+  font-size: .9rem; overflow-wrap: anywhere;
+}
