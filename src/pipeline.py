@@ -231,6 +231,19 @@ NASA_PRODUCT_CITATIONS = {
 }
 
 
+# Owner decision (2026-12-23): code MIT (LICENSE); project-derived
+# aggregates/documentation CC BY 4.0 for the project's own
+# contribution only (LICENSE-DATA.md). Source data stays under its
+# providers' terms and must be attributed alongside the project.
+DERIVED_DATA_LICENSE = (
+    "Project aggregates/documentation: CC BY 4.0 (see "
+    "LICENSE-DATA.md), covering only the project's own contribution; "
+    "source data (NASA Black Marble with DOI in attribution, OGIM, "
+    "OCHA) remains under its providers' terms and must be "
+    "attributed alongside the project."
+)
+
+
 def nasa_attribution(product: str) -> dict[str, Any]:
     """Acknowledgement + citation block that travels with every output."""
     entry = NASA_PRODUCT_CITATIONS.get(str(product), {})
@@ -3159,6 +3172,7 @@ def write_site_data(
         **_headline_fields(latest_period, rows),
         "layer_role": layer_role(layer),
         "attribution": nasa_attribution(str(product)),
+        "derived_data_license": DERIVED_DATA_LICENSE,
         "latest_period": latest_period,
         "run_period": run_period,
         "generated_at": generated_at,

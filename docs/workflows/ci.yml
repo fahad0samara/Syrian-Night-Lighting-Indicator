@@ -123,5 +123,12 @@ jobs:
           print("No credential files or oversized tracked files.")
           PY
 
+      # Published-data contract: headline-gate labelling, series
+      # identity, flare-mask and masked-zero rules on the committed
+      # site/data outputs (src/validate_outputs.py). A provisional
+      # (non-headline-eligible) index without its label fails here.
+      - name: Validate published site/data outputs
+        run: python src/validate_outputs.py site/data
+
       - name: Run offline unit + honesty tests on miniature fixtures
         run: python -m pytest -m "not network and not integration and not slow"
