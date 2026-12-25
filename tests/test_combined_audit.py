@@ -80,10 +80,15 @@ class SiteAndDocsContractTest(unittest.TestCase):
         template = (REPO / "docs" / "workflows" / "ci.yml").read_text()
         self.assertIn("python src/validate_outputs.py site/data", template)
         self.assertNotIn("NOT active yet.\n# Activation", template)
-        # Docs must not claim the live file already matches: the lag
-        # is recorded until the owner copies the template over.
+        # Owner copied the template over in c5544ad (2026-12-24), so
+        # docs must record the live file matching the canonical source
+        # while the KNOWN LAG header paragraph stays documented as
+        # stale -- not claim the header itself was cleaned.
         testing = (REPO / "docs" / "testing.md").read_text()
-        self.assertIn("متأخر عن المصدر القانوني", testing)
+        self.assertIn("مطابق له حرفياً منذ `c5544ad`", testing)
+        self.assertIn("فقرة `KNOWN LAG` في ترويسة الملفين متقادمة",
+                      testing)
+        self.assertNotIn("متأخر عن المصدر القانوني", testing)
         self.assertNotIn("نسخة حرفية من قالب", testing)
 
 

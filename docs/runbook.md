@@ -17,11 +17,12 @@
 ## 1. الحالة الحالية
 
 ملفا `.github/workflows/ci.yml` و`monthly-refresh.yml` مفعّلان على
-GitHub (تحقق 2026-12-24 عند `main=100773f`)، لكن `ci.yml` الحيّ
-متأخر عن مصدره القانوني `docs/workflows/ci.yml` (بلا خطوة
-`validate_outputs` وبترويسة قديمة؛ النسخ بيد Fahad عبر محرر الويب،
-انظر `docs/testing.md`)، و`monthly-refresh` الحيّ مطابق لمصدره عدا
-سطر أخير فارغ. ‏CI يعمل عند
+GitHub (تحقق 2026-12-25 عند `main=c5544ad`). `ci.yml` الحيّ
+مطابق حرفياً لمصدره القانوني `docs/workflows/ci.yml` منذ نسخ
+Fahad في `c5544ad` (2026-12-24) وخطوة `validate_outputs` تعمل
+فيه؛ فقرة `KNOWN LAG` في ترويسة الملفين متقادمة وتنظيفها يحتاج
+نسخاً واحداً بيده عبر محرر الويب، بقراره (انظر `docs/testing.md`)،
+و`monthly-refresh` الحيّ مطابق لمصدره عدا سطر أخير فارغ. ‏CI يعمل عند
 `push`/`pull_request`/يدوياً، أما `monthly-refresh` ف**يدوي فقط**
 (`workflow_dispatch`، بلا `cron` حتى الآن — إضافة الجدولة قرار صريح
 لاحق). ابتلاعا 2026-10 و2026-11 نجحا في 2026-12-23 و`latest_period`
